@@ -66,7 +66,7 @@ export function valid(p) {
       }),
   );
 }
-export function study(plot, edge, width, use) {
+export function study(plot, edge, width, use, extra = 0, transit = false) {
   const site = area(plot),
     [a, b] = pairs(plot)[edge],
     front = dist(a, b);
@@ -83,8 +83,12 @@ export function study(plot, edge, width, use) {
     step = res ? 3.2 : 3.8,
     open = res ? 0.3 : 0.1;
   const street = width < 10 ? 6 - width / 2 : Math.min(2, width / 10);
-  const cap = Math.min(site * 10, !high ? 9999 : width < 18 ? 30000 : Infinity);
   function build(tall) {
+    const cap = Math.min(
+      site * 10,
+      !res && width < 16 && !transit ? 10000 : Infinity,
+      !tall ? 9999 : width < 18 ? 30000 : Infinity,
+    );
     const gap = tall ? 6 : 3;
     const base = inset(plot, gap);
     const slice = (h) =>
@@ -115,7 +119,9 @@ export function study(plot, edge, width, use) {
       let gfa = 0,
         foot = 0;
       const max = Math.min(envelope.length, Math.ceil(cap / 30));
-      const first = envelope[0]?.[0] || [];
+      const reserve = Math.max(gap, street) + extra;
+      const first =
+        (extra ? slice(2 * (width + reserve))[0] : envelope[0]?.[0]) || [];
       const budget = Math.min(
         site * (1 - open),
         cap /
@@ -215,6 +221,23 @@ export function study(plot, edge, width, use) {
         ],
         ["Usable plate", !!floors.length, "≥ 30 m²"],
       ];
+      if (!res)
+        checks.push([
+          "Office use",
+          gfa <= 10000 || width >= 16 || transit,
+          width >= 16
+            ? "Road ≥ 16 m"
+            : transit
+              ? "Transit ≤ 500 m"
+              : "≤ 10,000 m²",
+        ]);
+      if (extra)
+        checks.push([
+          "Pedestrian reserve",
+          !!floors.length &&
+            floors[0].p.every((v) => depth(v) >= reserve - 0.002),
+          extra + " m extra",
+        ]);
       return { floors, gfa, height, space, checks };
     }
     return {
@@ -236,4 +259,39 @@ export function study(plot, edge, width, use) {
   return high && result.options.every((o) => o.height < 23 && o.gfa < 10000)
     ? build(false)
     : result;
+}
+
+// Grid aligned to geographic axes. A gap after each bank keeps access aisles.
+// Require the complete module inside the inset, including concave corners.
+export function roofPlan(outline, solar = true) {
+  const core = inset(outline, 2)[0] || [];
+  const panels = [];
+  if (!solar || !core.length) return panels;
+  const xs = core.map((p) => p[0]),
+    ys = core.map((p) => p[1]);
+  const x0 = Math.min(...xs),
+    y0 = Math.min(...ys);
+  const endX = Math.max(...xs),
+    endY = Math.max(...ys);
+  for (let i = 0; ; i++) {
+    const y = y0 + i * 1.3 + Math.floor(i / 4) * 1.5;
+    if (y + 1.1 > endY) break;
+    for (let j = 0; ; j++) {
+      const x = x0 + j * 2.2 + Math.floor(j / 6) * 1.5;
+      if (x + 2 > endX || x - x0 > (endX - x0) * 0.55) break;
+      const p = [
+        [x, y],
+        [x + 2, y],
+        [x + 2, y + 1.1],
+        [x, y + 1.1],
+      ];
+      if (
+        Math.abs(overlap(core, p).reduce((a, q) => a + area(q), 0) - 2.2) <
+        0.0001
+      )
+        panels.push(p);
+      if (panels.length >= 500) return panels;
+    }
+  }
+  return panels;
 }

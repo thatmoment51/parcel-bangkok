@@ -420,3 +420,94 @@ table {
     bottom: 115px;
   }
 }
+#street {
+  padding: 13px 14px;
+  background: #f3f6ef;
+  border: 1px solid #e5ebdd;
+  border-radius: 12px;
+  margin-top: 16px;
+}
+#street .row button {
+  font-size: 12px;
+}
+#insight,
+#shadeResults {
+  font-size: 12px;
+  margin: 10px 0;
+  line-height: 1.5;
+}
+#street #sunToggle {
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: white;
+  border: 1px solid #d3dfd2;
+}
+#street #sunToggle[aria-pressed="true"] {
+  background: #145747;
+  color: white;
+}
+#street label {
+  font-size: 12px;
+}
+#walk {
+  display: inline-block;
+  vertical-align: middle;
+  width: 15px;
+  height: 15px;
+  margin: 0 3px 0 0;
+  accent-color: var(--green);
+}
+#street details {
+  margin-top: 12px;
+  padding-top: 11px;
+  font-size: 12px;
+}
+#street details .row {
+  margin-top: 12px;
+}
+#street p {
+  margin: 6px 0;
+}
+#sunTools select {
+  margin-top: 10px;
+}
+#shadeResults {
+  font-weight: bold;
+  color: #165781;
+}
+.roof {
+  margin-top: 10px;
+}
+#solar {
+  width: 15px;
+  height: 15px;
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 3px 0 0;
+  accent-color: var(--green);
+}
+#transitRow {
+  display: flex;
+  align-items: center;
+  margin-top: 10px;
+  gap: 7px;
+}
+#transit {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--green);
+  margin: 0;
+}
+@media (max-width: 450px) {
+  td,
+  th {
+    padding: 6px;
+    font-size: 12px;
+  }
+  dialog {
+    padding: 17px;
+  }
+  #street .row button {
+    font-size: 11px;
+  }
+}

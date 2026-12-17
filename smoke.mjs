@@ -27,6 +27,34 @@ try {
   await expect(p.locator("canvas")).toBeVisible();
   await p.waitForTimeout(1400);
   await p.screenshot({ path: ".private/view.png" });
+  await p.click("#sunToggle");
+  await expect(p.locator("#shadeResults")).toContainText("68%");
+  await p.check("#walk");
+  await expect(p.locator("#insight")).toContainText("vs baseline");
+  await p.selectOption("#day", "355");
+  await p.selectOption("#hour", "10");
+  await p.selectOption("#day", "172");
+  await p.selectOption("#hour", "13");
+  await p.screenshot({ path: ".private/shade.png" });
+  await p.click("#roofInfo");
+  await p.keyboard.press("Escape");
+  await p.uncheck("#solar");
+  await expect(p.locator("#roofInfo")).toContainText("0.0 kWp");
+  await p.check("#solar");
+  await p.click("#street summary");
+  await p.fill("#rain", "0");
+  await expect(p.locator("#rainResult")).toContainText("receive 0.0");
+  await p.fill("#rain", "50");
+  await p.click("#street summary");
+  await p.uncheck("#walk");
+  await p.click("#sunToggle");
+  await p.click("#local");
+  await p.keyboard.press("Escape");
+  await p.click("#sources");
+  await p.keyboard.press("Escape");
+  const download = p.waitForEvent("download");
+  await p.click("#save");
+  expect((await download).suggestedFilename()).toBe("silom-study.json");
   await p.click("#plan");
   await expect(p.locator("#map")).toBeVisible();
   await p.screenshot({ path: ".private/map.png" });
@@ -48,11 +76,37 @@ try {
   await expect(p.locator("dialog")).toBeVisible();
   await p.keyboard.press("Escape");
   await p.click("#reset");
+  await p.fill("#width", "12");
+  await p.check("#transit");
+  await expect(p.locator("#limits")).toContainText("30,000");
+  await p.uncheck("#transit");
+  await expect(p.locator("#limits")).toContainText("10,000");
+  await p.fill("#width", "6");
+  const corner = p.locator('[data-id="0"]');
+  const pt = await corner.boundingBox();
+  await p.mouse.move(pt.x + 7, pt.y + 7);
+  await p.mouse.down();
+  await p.mouse.move(pt.x + 20, pt.y + 15);
+  await p.mouse.up();
+  await expect(p.locator("#land")).not.toHaveText("4,216 m²");
+  await p.click("#undo");
+  await expect(p.locator("#land")).toHaveText("4,216 m²");
   await p.click("#volume");
+  await p.locator("#level").fill("2");
+  await expect(p.locator("#sliceInfo")).toContainText("Floor 2");
   await p.screenshot({ path: ".private/volume.png" });
   await p.click("#options button:last-child");
-  await p.setViewportSize({ width: 390, height: 844 });
   await p.click("#plan");
+  for (const width of [360, 768, 390]) {
+    await p.setViewportSize({ width, height: 844 });
+    expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+      width,
+    );
+    await p.click("#compare");
+    await expect(p.locator("dialog")).toBeVisible();
+    await p.keyboard.press("Escape");
+    await p.evaluate(() => window.scrollTo(0, 0));
+  }
   await p.screenshot({ path: ".private/mobile.png" });
   expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,

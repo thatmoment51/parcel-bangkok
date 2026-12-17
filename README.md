@@ -15,3 +15,14 @@ Use Node 24. Run `npm ci`, `npm test` and `npm run dev`. Run `npm run build` for
 ## Scope
 
 The sample parcel is hypothetical. Confirm the zone and road access independently. The in-app Rulebook links the Silom appraisal, Bangkok ordinance and building regulations used for screening. The envelope shows possible positions at floor intervals. Filling every level can exceed FAR or open space budgets. The design generator selects nested plates and checks aggregate budgets separately. The checks exclude permits, parking, structural and egress design, road network continuity, actual fire vehicle turning paths, environmental assessment and parcel-specific overlays. This study cannot certify compliance.
+
+## Street and roof scenarios
+
+- Compare a baseline and a three-metre pedestrian reserve. The reserve shifts the front of the proposed plates beyond the underlying clearance. The rule envelope stays separate. Check the entire route, kerb cuts and emergency vehicle paths on the ground.
+- Show shade traces rays from equally spaced points one metre outside the frontage through nested vertical floor volumes. Solar direction uses Bangkok local time and an approximate non-leap-year declination and equation of time. This isolates the proposed mass. Existing buildings, trees, clouds and façade openings are excluded. The coloured band represents sampled points, not a surveyed footpath.
+- Roof rain in cubic metres is horizontal catchment in square metres times rain depth in millimetres divided by 1,000. Nested terraces make this catchment equal to the footprint. The model assumes an empty tank with no losses or discharge during the event. It cannot determine flood depth or pipe sizing.
+- The solar preview fits whole 2 × 1.1 m modules in a partial grid within the largest two-metre roof inset. It assumes 425 W per module and a 500 module display limit. Capacity is nominal DC power. Equipment, loading and insolation need independent review.
+
+## Verification
+
+Run `node smoke.mjs` after building with Chrome installed and CHROME_PATH set to its executable if needed. Screenshots go to the ignored .private folder. Unit tests cover open space, offsets, frontage, road and office thresholds, shadows, roof collection and module placement. The stress suite exercises 72 rotated plots. Office operating area is screened using GFA and no 500 m transit exception unless the user confirms it.

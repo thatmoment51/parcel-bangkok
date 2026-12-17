@@ -1,6 +1,7 @@
-import { study, sample, pairs, dist, valid } from "./engine";
+import { study, sample, pairs, dist, valid, roofPlan } from "./engine";
 import { viewer } from "./scene";
 import data from "./site.json";
+import { exposure, rainfall } from "./sunlight";
 const $ = (id) => document.getElementById(id),
   on = (id, f) => ($(id).onclick = f);
 let plot = sample.slice(),
@@ -162,7 +163,47 @@ function mapDraw() {
   $("draw").textContent = draft ? "Cancel" : "Draw plot";
 }
 function render(fit = false) {
-  d = study(plot, edge, +$("width").value, $("use").value);
+  const width = Math.min(80, Math.max(2, +$("width").value));
+  $("transitRow").hidden =
+    $("use").value !== "Office" || width >= 16 || width < 10;
+  const transit = !$("transitRow").hidden && $("transit").checked;
+  d = study(
+    plot,
+    edge,
+    width,
+    $("use").value,
+    $("walk").checked ? 3 : 0,
+    transit,
+  );
+  d.transit = transit;
+  d.extra = $("walk").checked ? 3 : 0;
+  d.light = exposure(d, +$("day").value, +$("hour").value);
+  d.showLight =
+    mode === "model" && $("sunToggle").getAttribute("aria-pressed") === "true";
+  $("sunTools").hidden = !d.showLight;
+  $("sunToggle").textContent = d.showLight ? "Hide shade" : "Show shade";
+  $("shadeResults").textContent = d.light.results
+    .map((s, i) => (i ? "B" : "A") + " · " + s.percent + "% shaded")
+    .join("     /     ");
+  const base = d.extra
+    ? study(plot, edge, width, $("use").value, 0, transit).options[choice]
+    : null;
+  const current = d.options[choice];
+  d.panels = roofPlan(current.floors.at(-1)?.p || [], $("solar").checked);
+  $("roofInfo").textContent = (d.panels.length * 0.425).toFixed(1) + " kWp ↗";
+  const signed = (v) => (Math.abs(v) < 0.5 ? "0" : (v > 0 ? "+" : "") + num(v));
+  $("insight").textContent = !current.floors.length
+    ? "No usable floors. Try a wider parcel or reduce the reserve."
+    : base
+      ? signed(current.space - base.space) +
+        " m² open land · " +
+        signed(current.gfa - base.gfa) +
+        " m² GFA · " +
+        signed(current.floors.length - base.floors.length) +
+        " floors vs baseline"
+      : num(current.space) +
+        " m² unbuilt · Test extra space for a step-free route.";
+  refreshRain();
   const o = d.options[choice],
     good = o.checks.filter((c) => c[1]).length;
   $("land").textContent = num(d.site) + " m²";
@@ -296,7 +337,7 @@ $("edge").onchange = (e) => {
   edge = +e.target.value;
   render(true);
 };
-$("use").onchange = () => render(true);
+$("use").onchange = $("transit").onchange = () => render(true);
 $("width").oninput = (e) => {
   if (e.target.valueAsNumber >= 2 && e.target.valueAsNumber <= 80) render(true);
 };
@@ -337,6 +378,7 @@ function change(p, i) {
     hint.textContent = "Keep a simple plot inside the mapped district";
     return false;
   }
+  $("transit").checked = false;
   history.push([plot, edge]);
   plot = p;
   edge = i % p.length;
@@ -373,6 +415,7 @@ map.onpointermove = (e) => {
   const q = plot.slice();
   q[drag.id] = p;
   if (valid(q) && p.every((x) => Math.abs(x) < 425)) {
+    $("transit").checked = false;
     plot = q;
     render();
   } else
@@ -403,7 +446,10 @@ on("finish", () => {
 });
 on("undo", () => {
   if (draft) draft.pop();
-  else if (history.length) [plot, edge] = history.pop();
+  else if (history.length) {
+    $("transit").checked = false;
+    [plot, edge] = history.pop();
+  }
   render();
 });
 on("reset", () => {
@@ -415,14 +461,71 @@ function show(html) {
   document.querySelector("article").innerHTML = html;
   document.querySelector("dialog").showModal();
 }
+function refreshRain() {
+  const results = d.options.map((o) =>
+    rainfall(o.floors[0]?.size || 0, +$("rain").value, +$("tank").value),
+  );
+  const r = results[choice];
+  $("rainResult").textContent =
+    "Roof + terraces receive " +
+    r.volume.toFixed(1) +
+    " m³. With the same empty tank, excess is " +
+    results[0].overflow.toFixed(1) +
+    " m³ for A and " +
+    results[1].overflow.toFixed(1) +
+    " m³ for B. " +
+    (r.overflow > 0
+      ? "Allow " +
+        r.overflow.toFixed(1) +
+        " m³ more storage or route excess to drainage. "
+      : "Tank covers this scenario. ") +
+    "Assumes complete collection and no outflow. Excludes ground runoff and surrounding streets. Not a flood forecast.";
+}
+$("rain").oninput = $("tank").oninput = refreshRain;
+$("walk").onchange = () => render(true);
+$("solar").onchange = () => {
+  if (mode === "model") render();
+  else switchTo("model");
+};
+on("roofInfo", () =>
+  show(`<h2>Roof allocation</h2><b>${d.panels.length} modules · ${(d.panels.length * 0.425).toFixed(2)} kWp nominal</b>
+<p>Each illustrated flush panel uses 2 × 1.1 m and assumes a 425 W rating. The grid leaves a 2 m margin, maintenance aisles and part of the roof for planting or services. The preview stops at 500 modules.</p>
+<p>Capacity is a layout scenario. It does not estimate annual power production. Confirm structure, drainage, wind loads, maintenance, fire access, shading and rooftop equipment before sizing a system. Green areas are proposed planting, with no runoff credit in the rain calculation.</p>`),
+);
+$("hour").onchange = $("day").onchange = () => render();
+on("sunToggle", () => {
+  const button = $("sunToggle");
+  button.setAttribute("aria-pressed", String(!d.showLight));
+  if (mode !== "model") switchTo("model");
+  else render();
+});
+on("local", () =>
+  show(`<h2>People on Si Lom Road</h2>
+<b>Who uses the street?</b>
+<p>The <a href="https://webportal.bangkok.go.th/public/user_files_editor/79/ITA/2567/O01/ข้อมูลประชากร.pdf" target="_blank">Bang Rak district register</a> counted 16,070 Silom residents on 31 March 2024. This count excludes unregistered commuters and cannot predict demand for apartments.</p>
+<b>Make walking easier</b>
+<p>A <a href="https://he02.tci-thaijo.org/index.php/VMED/article/view/218254" target="_blank">Silom Line sidewalk study</a> identified obstacles, missing ramps and missing tactile surfaces. Try adding 3 m beside the frontage for a step-free path, keeping fire clearance separate. Confirm the kerb connection, slopes, tactile guidance, crossing and lighting on site. The extra width is a design choice.</p>
+<b>Compare lunchtime shade</b>
+<p><a href="https://tsukuba.repo.nii.ac.jp/record/2005477/files/DA010285_abstract.pdf" target="_blank">Silom–Sathorn research</a> links lunchtime walking and shade. Test different months before choosing a massing. Sample rays use approximate solar position at 13.728° N. Neighbours, weather and trees are excluded. Consider shade planting only outside clear paths and fire access.</p>
+<b>Plan for rain</b>
+<p><a href="https://thailand.prd.go.th/en/content/category/detail/id/48/iid/545038" target="_blank">Bangkok drainage reports</a> illustrate why roof runoff matters. Compare collection volumes with the same tank. The initial 50 mm rain and 100 m³ tank are editable examples, not local design standards.</p>`),
+);
 on("compare", () =>
   show(
-    "<h2>Design comparison</h2><table><tr><th>Measure</th><th>Terraced</th><th>Slender</th></tr>" +
+    "<h2>Design comparison</h2><p>" +
+      decision() +
+      "</p><table><tr><th>Measure</th><th>Terraced</th><th>Slender</th></tr>" +
       [
         "Gross area",
         "Height",
         "Floors",
         "Open land",
+        "Shade · " +
+          $("day").selectedOptions[0].text +
+          " at " +
+          $("hour").value +
+          ":00",
+        "Roof rain (m³)",
         ...d.options[0].checks.map((c) => c[0]),
       ]
         .map(
@@ -439,7 +542,13 @@ on("compare", () =>
                     m(o.height),
                     o.floors.length,
                     num(o.space) + " m²",
-                  ][i] ?? (o.checks[i - 4][1] ? "✓ Pass" : "✕ Fail")) +
+                    d.light.results[d.options.indexOf(o)].percent + "%",
+                    rainfall(
+                      o.floors[0]?.size || 0,
+                      +$("rain").value,
+                      +$("tank").value,
+                    ).volume.toFixed(1),
+                  ][i] ?? (o.checks[i - 6][1] ? "✓ Pass" : "✕ Fail")) +
                   "</td>",
               )
               .join("") +
@@ -449,9 +558,35 @@ on("compare", () =>
       "</table>",
   ),
 );
+function decision() {
+  const [a, b] = d.options;
+  if (!a.floors.length || !b.floors.length)
+    return "One or both designs have no usable plate. Review the parcel and frontage.";
+  const delta = b.space - a.space,
+    shade = d.light.results[1].percent - d.light.results[0].percent;
+  const words =
+    Math.abs(delta) < 0.5
+      ? "Both leave similar open land."
+      : (delta > 0 ? "B" : "A") +
+        " leaves " +
+        num(Math.abs(delta)) +
+        " m² more open land.";
+  return (
+    words +
+    " " +
+    (shade === 0
+      ? "The sampled shade is equal."
+      : (shade > 0 ? "B" : "A") +
+        " shades " +
+        Math.abs(shade) +
+        " percentage points more of the frontage at this time.") +
+    " Compare height and area below."
+  );
+}
 on("sources", () =>
   show(`<h2>Silom rulebook</h2>
 <b>พ.5-6 · Commercial · 2013 plan scenario</b>
+<p>For offices above 10,000 m² of operating area, assume at least 16 m road width unless the site is confirmed within 500 m of a mass transit station. Screening uses gross area conservatively. See the Silom appraisal §5.1 item 10.</p>
 <p>FAR 10 limits gross area to ${num(d.site * 10)} m². Open land must also cover 3% of gross area. No bonuses or exclusions. <a target="_blank" href="https://www.cptreit.com/storage/downloads/appraisal-report/20260514-cpt-tower-1-silom-building-1q2026-th.pdf#page=34">Silom appraisal, table 2-2</a>.</p>
 <b>Street and boundaries</b><p>Assume the orange edge sits on a straight public road. Under 10 m wide, allow 6 m from its centre. From 10–20 m, allow 10% of width, then 2 m above 20 m. Every point stays below twice the perpendicular distance to the opposite road edge. Keep 30% of residential land or 10% of office land open. Use 3 m around low-rise walls with openings as a conservative baseline. <a target="_blank" href="https://webportal.bangkok.go.th/public/user_files_editor/76/law/y07.pdf#page=16">BMA §§50–55</a> · <a target="_blank" href="https://www.scribd.com/document/733373713/MR-No-55-BE-2543-ENG">MR 55 §44</a>.</p>
 <b>Large buildings and access</b><p>At 23 m or 10,000 m² require 6 m clear around the building, 12 m of frontage and a continuous 10 m public road, increasing to 18 m above 30,000 m². Without access we limit concepts to 22.99 m and 9,999 m². <a target="_blank" href="https://webportal.bangkok.go.th/public/user_files_editor/426/Manual/คู่มือควบคุมอาคารสำหรับเจ้าหน้าที่.pdf">Building control manual</a>.</p>
@@ -471,6 +606,18 @@ on("save", () => {
     ]),
     site: d.site,
     options: d.options,
+    pedestrianReserve: d.extra,
+    transitException: d.transit,
+    selectedOption: choice ? "Slender" : "Terraced",
+    solarModules: d.panels,
+    solarKWp: d.panels.length * 0.425,
+    shade: {
+      dayOfYear: +$("day").value,
+      bangkokHour: +$("hour").value,
+      percent: d.light.results.map((o) => o.percent),
+    },
+    rainMM: +$("rain").value,
+    tankM3: +$("tank").value,
     units: "metres east and south from 100.530 E, 13.728 N",
   };
   a.href = URL.createObjectURL(

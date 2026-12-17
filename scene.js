@@ -21,6 +21,7 @@ export function viewer(host, data) {
   const sun = new T.DirectionalLight(0xfff6e7, 2.35);
   sun.position.set(120, 240, 85);
   scene.add(sun);
+  scene.add(sun.target);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   sun.castShadow = true;
@@ -143,15 +144,41 @@ export function viewer(host, data) {
       clear(context);
       for (const [k, n, h, p] of data) {
         if (k !== "building" || p.length < 3) continue;
-        const r = dist([x, z], p[0]);
-        if (r < 250 && overlap(plot, p).length) continue;
+        if (overlap(plot, p).length) continue;
         const elevation = h || 9 + (Math.abs(Math.round(p[0][0])) % 5) * 3;
         solid(p, 0.1, elevation, "#e9ebe7");
       }
       context = flush(true);
     }
     clear(group);
+    sun.target.position.set(x, 0, z);
+    const direction = d.showLight
+      ? new T.Vector3(...d.light.sun).multiplyScalar(300)
+      : new T.Vector3(120, 240, 85);
+    sun.position.copy(sun.target.position).add(direction);
     solid(plot, 0.11, 0.13, "#b9cfaf");
+    if (d.extra) {
+      const strip = [
+        d.point(0, 0),
+        d.point(d.front, 0),
+        d.point(d.front, d.extra),
+        d.point(0, d.extra),
+      ];
+      for (const p of overlap(plot, strip)) solid(p, 0.245, 0.04, "#f7dda8");
+    }
+    if (d.showLight) {
+      const bands = d.light.results[opt].bands;
+      bands.forEach((shade, i) =>
+        beam(
+          d.point((i * d.front) / bands.length, -1),
+          d.point(((i + 1) * d.front) / bands.length, -1),
+          1.4,
+          0.26,
+          0.14,
+          shade ? "#0463ba" : "#ffb400",
+        ),
+      );
+    }
     pairs(plot).forEach(([a, b]) => beam(a, b, 0.42, 0.25, 0.14, "#f17434"));
     beam(d.point(0, 0), d.point(d.front, 0), 1, 0.38, 0.14, "#f17434");
     const option = d.options[opt];
@@ -192,8 +219,35 @@ export function viewer(host, data) {
           const roof = inset(p, 0.6)[0] || [];
           solid(roof, y + d.step - 0.04, 0.02, "#8eaf71");
           if (!floors[i + 1]) {
-            const deck = inset(p, 3)[0] || [];
-            solid(deck, y + d.step - 0.02, 0.02, "#d5c3a2");
+            for (const panel of d.panels)
+              solid(panel, y + d.step - 0.02, 0.02, "#1b4056");
+          } else {
+            const next = floors[i + 1].p;
+            const keepOut = inset(next, -0.65)[0] || next;
+            for (const ring of inset(p, 0.83))
+              for (const [a, b] of pairs(ring)) {
+                const n = Math.floor(dist(a, b) / 2.6);
+                for (let j = 0; j < n; j++) {
+                  const t = (j + 0.5) / n,
+                    cx = a[0] + (b[0] - a[0]) * t,
+                    cz = a[1] + (b[1] - a[1]) * t;
+                  if (
+                    overlap(keepOut, [
+                      [cx - 0.1, cz - 0.1],
+                      [cx + 0.1, cz - 0.1],
+                      [cx + 0.1, cz + 0.1],
+                      [cx - 0.1, cz + 0.1],
+                    ]).length
+                  )
+                    continue;
+                  add(
+                    new T.IcosahedronGeometry(0.6, 0)
+                      .scale(1, 1.35, 1)
+                      .translate(cx, y + d.step + 0.46, cz),
+                    j % 2 ? "#4e8155" : "#799a52",
+                  );
+                }
+              }
           }
         }
       });

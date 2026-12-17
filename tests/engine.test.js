@@ -102,3 +102,112 @@ test("concave plots, both windings and connected floors", () => {
     }
   }
 });
+import { blocked, exposure, sunVector, rainfall } from "../sunlight.js";
+test("shadow rays hit walls only within floor height", () => {
+  const floors = [
+    {
+      p: [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+        [0, 10],
+      ],
+      h: 10,
+    },
+  ];
+  assert.ok(blocked([5, -5], floors, [0, 1, 1]));
+  assert.ok(!blocked([5, -11], floors, [0, 1, 1]));
+  assert.ok(!blocked([5, -1], floors, [0, 1, -1]));
+  assert.ok(!blocked([12, -1], floors, [0, 1, 1]));
+  assert.ok(sunVector(172, 12)[2] < 0);
+  assert.ok(sunVector(355, 12)[2] > 0);
+  assert.ok(sunVector(172, 10)[0] > 0);
+  assert.ok(sunVector(172, 15)[0] < 0);
+});
+test("rainfall mass balance", () => {
+  assert.deepEqual(rainfall(1000, 50, 40), { volume: 50, overflow: 10 });
+  assert.deepEqual(rainfall(1000, 50, 51), { volume: 50, overflow: 0 });
+  assert.deepEqual(rainfall(1000, 0, 0), { volume: 0, overflow: 0 });
+});
+test("reserve preserves street and fire clearances", () => {
+  for (const width of [4, 10, 24]) {
+    const r = study(sample, 0, width, "Condominium", 3);
+    for (const o of r.options) {
+      assert.ok(o.floors.length);
+      assert.ok(
+        o.checks.every((c) => c[1]),
+        JSON.stringify(o.checks),
+      );
+      assert.ok(
+        o.floors.every((f) =>
+          f.p.every((p) => r.depth(p) >= Math.max(r.gap, r.street) + 3 - 0.002),
+        ),
+      );
+    }
+    const shade = exposure(r, 172, 13);
+    assert.ok(shade.results.every((x) => x.percent >= 0 && x.percent <= 100));
+  }
+});
+import { roofPlan } from "../engine.js";
+test("roof modules fit within two metre margin on an L roof", () => {
+  const p = [
+    [0, 0],
+    [50, 0],
+    [50, 15],
+    [18, 15],
+    [18, 40],
+    [0, 40],
+  ];
+  const panels = roofPlan(p);
+  assert.ok(panels.length > 1);
+  assert.equal(roofPlan(p, false).length, 0);
+  assert.equal(roofPlan([]).length, 0);
+  for (const panel of panels)
+    assert.ok(Math.abs(area(overlap(inset(p, 2)[0], panel)[0]) - 2.2) < 0.001);
+});
+test("office threshold requires confirmed rail exception on 10–16 m roads", () => {
+  for (const width of [10, 12, 15.99]) {
+    const standard = study(sample, 0, width, "Office");
+    assert.ok(standard.options.every((o) => o.gfa <= 10000));
+    assert.ok(
+      study(sample, 0, width, "Office", 0, true).options.every(
+        (o) => o.gfa > 10000,
+      ),
+    );
+  }
+  assert.ok(study(sample, 0, 16, "Office").options.every((o) => o.gfa > 10000));
+  assert.ok(
+    study(sample, 0, 9, "Office", 0, true).options.every((o) => o.gfa < 10000),
+  );
+});
+test("stress 72 rotated irregular site and road combinations", () => {
+  for (let i = 0; i < 72; i++) {
+    const n = 5 + (i % 8);
+    const p = Array.from({ length: n }, (_, j) => {
+      const a = (2 * Math.PI * j) / n + i * 0.19,
+        r = 25 + ((j * 17 + i * 13) % 51);
+      return [Math.cos(a) * r, Math.sin(a) * r];
+    });
+    assert.ok(valid(p));
+    const d = study(
+      p,
+      i % n,
+      [4, 9, 10, 15, 16, 24][i % 6],
+      i % 2 ? "Office" : "Condominium",
+      i % 3 === 0 ? 3 : 0,
+    );
+    for (const o of d.options) {
+      assert.ok(o.gfa <= d.cap + 0.01);
+      assert.ok(o.space >= d.open * d.site - 0.01);
+      assert.ok(o.space >= 0.03 * o.gfa - 0.01);
+      assert.ok(
+        o.floors.every((f) =>
+          f.p.every(
+            (v) =>
+              f.h <= 2 * (d.depth(v) + [4, 9, 10, 15, 16, 24][i % 6]) + 0.01,
+          ),
+        ),
+      );
+    }
+  }
+});
