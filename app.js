@@ -312,15 +312,17 @@ function render(fit = false) {
         "<div>" + name + "<b>" + n + " <em>" + s + "</em></b></div>",
     )
     .join("");
-  $("status").textContent = good + " / " + o.checks.length + " passed";
+  $("status").textContent = o.floors.length
+    ? good + " / " + o.checks.length + " passed"
+    : "No usable floor";
   $("status").className = good === o.checks.length ? "" : "fail";
   $("checks").innerHTML = o.checks
     .map(
       ([name, ok, val]) =>
         '<div class="row"><b class="' +
-        (ok ? "" : "fail") +
+        (ok === false ? "fail" : "") +
         '">' +
-        (ok ? "✓" : "✕") +
+        (ok == null ? "—" : ok ? "✓" : "✕") +
         "</b><span>" +
         name +
         "</span><i>" +
@@ -546,7 +548,23 @@ function refreshRain() {
       : "Tank covers this scenario. ") +
     "Assumes complete collection and no outflow. Excludes ground runoff and surrounding streets. Not a flood forecast.";
 }
-$("rain").oninput = $("tank").oninput = refreshRain;
+for (const field of [$("rain"), $("tank")]) {
+  field.oninput = () => {
+    if (
+      field.value &&
+      (field.validity.rangeUnderflow || field.validity.rangeOverflow)
+    ) {
+      $("rainResult").textContent =
+        "Enter rain from 0–500 mm and tank capacity from 0–5,000 m³.";
+      return;
+    }
+    refreshRain();
+  };
+  field.onchange = () => {
+    field.value = Math.min(+field.max, Math.max(+field.min, +field.value));
+    refreshRain();
+  };
+}
 $("walk").onchange = () => render(true);
 $("solar").onchange =
   $("pool").onchange =

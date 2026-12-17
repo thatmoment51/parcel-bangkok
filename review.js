@@ -78,7 +78,11 @@ export function review(d, plot, world, choice, volume, select) {
   options[0].checks.forEach(([label], j) =>
     rows.push([
       label,
-      ...options.map((o) => (o.checks[j][1] ? "✓ " : "✕ ") + o.checks[j][2]),
+      ...options.map(
+        (o) =>
+          (o.checks[j][1] == null ? "— " : o.checks[j][1] ? "✓ " : "✕ ") +
+          o.checks[j][2],
+      ),
     ]),
   );
   document.querySelector("article").innerHTML = `<div class="review">

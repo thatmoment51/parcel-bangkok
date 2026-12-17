@@ -250,6 +250,15 @@ export function study(
             floors[0].p.every((v) => depth(v) >= reserve - 0.002),
           extra + " m extra",
         ]);
+      // Keep rows aligned for comparison without claiming a non-existent
+      // building passed checks on the empty set of floor plates.
+      if (!floors.length) {
+        for (const check of checks) {
+          if (check[0] === "Usable plate") continue;
+          check[1] = null;
+          check[2] = "Not assessed";
+        }
+      }
       return { floors, gfa, height, space, checks };
     }
     return {

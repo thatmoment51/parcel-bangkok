@@ -122,6 +122,12 @@ try {
   await expect(p.locator("#roofInfo")).toContainText("0.0 kWp");
   await p.check("#solar");
   await p.click("#street summary");
+  await p.fill("#rain", "-20");
+  await p.fill("#tank", "6500");
+  await p.locator("#tank").blur();
+  await expect(p.locator("#rain")).toHaveValue("0");
+  await expect(p.locator("#tank")).toHaveValue("5000");
+  await p.fill("#tank", "100");
   await p.fill("#rain", "0");
   await expect(p.locator("#rainResult")).toContainText("receive 0.0");
   await p.fill("#rain", "50");
@@ -138,6 +144,32 @@ try {
   await p.click("#plan");
   await expect(p.locator("#map")).toBeVisible();
   await p.screenshot({ path: ".private/map.png" });
+  await p.click("#draw");
+  for (const [x, y] of [
+    [410, 410],
+    [430, 410],
+    [430, 430],
+    [410, 430],
+  ])
+    await p.mouse.click(x, y);
+  await p.click("#finish");
+  await expect(p.locator("#status")).toHaveText("No usable floor");
+  await expect(p.locator("#checks")).not.toContainText("✓");
+  await p.click("#compare");
+  await expect(p.locator("article")).toContainText("Not assessed");
+  await p.keyboard.press("Escape");
+  await p.click("#reset");
+  await p.click("#draw");
+  for (const [x, y] of [
+    [300, 300],
+    [570, 550],
+    [300, 550],
+    [570, 300],
+  ])
+    await p.mouse.click(x, y);
+  await p.click("#finish");
+  await expect(p.locator("#hint")).toContainText("simple plot");
+  await p.click("#draw");
   await p.click("#draw");
   for (const [x, y] of [
     [300, 550],
