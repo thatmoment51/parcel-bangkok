@@ -626,6 +626,7 @@ on("save", () => {
     ]),
     site: d.site,
     options: d.options,
+    repeatedPlateReference: d.reference,
     pedestrianReserve: d.extra,
     transitException: d.transit,
     selectedOption: choice ? "Slender" : "Terraced",

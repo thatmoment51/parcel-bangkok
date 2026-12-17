@@ -292,3 +292,19 @@ test("interior bays stay inside the plate and never overlap", () => {
       assert.equal(totals.shortfall, Math.max(0, totals.demand - plan.cars));
     }
 });
+test("reference repeats a complete plate within the same budgets and height plane", () => {
+  for (const width of [5, 10, 16, 24])
+    for (const extra of [0, 3])
+      for (const use of ["Office", "Condominium"]) {
+        const d = study(sample, 0, width, use, extra);
+        const r = d.reference;
+        assert.ok(r.floors.length > 0);
+        assert.ok(
+          r.checks.every((c) => c[1]),
+          JSON.stringify(r.checks),
+        );
+        assert.ok(r.floors.every((f) => f.size === r.floors[0].size));
+        assert.ok(r.gfa <= d.cap + 0.01);
+        assert.ok(Math.abs(r.space - d.options[0].space) < 0.01);
+      }
+});

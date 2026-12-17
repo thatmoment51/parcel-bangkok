@@ -825,3 +825,101 @@ dialog:has(.review) {
     padding: 54px 2% 60px;
   }
 }
+dialog:has(.review) {
+  width: min(990px, 96vw);
+}
+.twins {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.refNote {
+  text-align: center;
+  font-size: 12px;
+  padding: 16px 2px;
+  color: #62736e;
+}
+#difference {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 8px 0 14px;
+}
+#difference div {
+  background: #eaf5ee;
+  border-radius: 10px;
+  padding: 10px 13px;
+  font-size: 13px;
+}
+#difference div + div {
+  background: #eaf2fa;
+}
+#difference b {
+  display: block;
+  font-size: 14px;
+}
+@media (max-width: 760px) {
+  .twins {
+    grid-template-columns: 1fr 1fr;
+  }
+  .concept:last-child {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .concept:last-child .portrait {
+    grid-row: 1/4;
+    align-self: center;
+  }
+  .refNote {
+    font-size: 10px;
+    padding: 5px;
+  }
+  #difference div {
+    font-size: 11px;
+    padding: 7px;
+  }
+  #difference b {
+    font-size: 12px;
+  }
+  .review table {
+    table-layout: fixed;
+  }
+  .review th,
+  .review td {
+    overflow-wrap: anywhere;
+    font-size: 10px;
+    padding: 5px 2px;
+  }
+}
+@media print {
+  dialog:has(.review) {
+    width: 100%;
+  }
+  .review h2 {
+    font-size: 20px;
+    margin: 0;
+  }
+  .review p,
+  .review td,
+  .review th,
+  #difference div,
+  #advice {
+    font-size: 10px;
+    line-height: 1.25;
+  }
+  #difference {
+    margin: 5px 0;
+  }
+  #difference div {
+    padding: 5px;
+  }
+  .refNote {
+    padding: 1px;
+  }
+  .twins {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .concept:last-child {
+    display: block;
+    grid-column: auto;
+  }
+}

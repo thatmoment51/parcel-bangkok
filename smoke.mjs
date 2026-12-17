@@ -70,11 +70,11 @@ try {
   await p.setViewportSize({ width: 1280, height: 850 });
   await p.selectOption("#use", "Condominium");
   await p.click("#compare");
-  await expect(p.locator(".portrait img")).toHaveCount(2);
+  await expect(p.locator(".portrait img")).toHaveCount(3);
   await p.screenshot({ path: ".private/review.png" });
-  for (let j = 0; j < 6; j++) await p.click('[data-priority="' + j + '"]');
+  for (let j = 0; j < 9; j++) await p.click('[data-priority="' + j + '"]');
   await p.click('[data-priority="1"]');
-  await expect(p.locator("#advice")).toContainText("Terraced");
+  await expect(p.locator("#advice")).toContainText("Reference leads");
   await p.pdf({
     path: ".private/review.pdf",
     format: "A4",

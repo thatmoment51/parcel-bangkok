@@ -122,7 +122,7 @@ export function study(
       if (!parts.length) break;
       envelope.push(parts);
     }
-    function design(index) {
+    function design(index, repeated = false) {
       const floors = [];
       let gfa = 0,
         foot = 0;
@@ -163,6 +163,20 @@ export function study(
       }
       const start = shrink(first, budget);
       for (let i = 0; i < max; i++) {
+        if (repeated) {
+          // Use complete copies of A's starting plate, never a partial top floor.
+          const size = area(start);
+          if (
+            size < 30 ||
+            (!i && !inset(start, 2).length) ||
+            gfa + size > Math.min(cap, (site - size) / 0.03) ||
+            start.some((v) => (i + 1) * step > 2 * (width + depth(v)) + 0.005)
+          )
+            break;
+          gfa += size;
+          floors.push({ p: start, size, h: (i + 1) * step });
+          continue;
+        }
         const prev = i ? floors[i - 1].p : start;
         let p =
           envelope[i]
@@ -271,6 +285,7 @@ export function study(
       envelope,
       limit,
       options: [design(0), design(1)],
+      reference: design(0, true),
       depth,
       point,
       open,
