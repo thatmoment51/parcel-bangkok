@@ -1,0 +1,239 @@
+import C from "clipper-lib";
+export const sample = [
+  [-30, 106],
+  [48, 77],
+  [32, 42],
+  [9, 50],
+  [1, 32],
+  [-49, 51],
+];
+export const pairs = (p) => p.map((a, i) => [a, p[(i + 1) % p.length]]);
+export const dist = ([x, y], [u, v]) => Math.hypot(u - x, v - y);
+const path = (p) =>
+  p.map(([x, y]) => ({ X: Math.round(x * 1000), Y: Math.round(y * 1000) }));
+const unpack = (p) => p.map(({ X, Y }) => [X / 1000, Y / 1000]);
+export const area = (p) => Math.abs(C.Clipper.Area(path(p))) / 1e6;
+function sorted(paths) {
+  return paths
+    .map(unpack)
+    .filter((p) => area(p) > 0.01)
+    .sort((a, b) => area(b) - area(a));
+}
+export function inset(p, d) {
+  if (!p.length) return [];
+  const co = new C.ClipperOffset(5, 30),
+    out = [];
+  co.AddPath(path(p), C.JoinType.jtMiter, C.EndType.etClosedPolygon);
+  co.Execute(out, -1000 * d);
+  return sorted(out);
+}
+export function overlap(a, b) {
+  if (!a.length || !b.length) return [];
+  const c = new C.Clipper(),
+    out = [];
+  c.AddPath(path(a), 0, true);
+  c.AddPath(path(b), 1, true);
+  c.Execute(C.ClipType.ctIntersection, out);
+  return sorted(out);
+}
+export function valid(p) {
+  if (p.length < 3 || area(p) < 1) return false;
+  const e = pairs(p);
+  function side([x, y], [u, v], [i, j]) {
+    return (u - x) * (j - y) - (v - y) * (i - x);
+  }
+  return e.every(
+    ([a, b], i) =>
+      dist(a, b) > 0.3 &&
+      e.every(([c, d], j) => {
+        if (
+          i === j ||
+          Math.abs(i - j) === 1 ||
+          Math.abs(i - j) === p.length - 1
+        )
+          return true;
+        if (
+          [0, 1].some(
+            (k) =>
+              Math.max(a[k], b[k]) < Math.min(c[k], d[k]) ||
+              Math.max(c[k], d[k]) < Math.min(a[k], b[k]),
+          )
+        )
+          return true;
+        return (
+          side(a, b, c) * side(a, b, d) > 0 || side(c, d, a) * side(c, d, b) > 0
+        );
+      }),
+  );
+}
+export function study(plot, edge, width, use) {
+  const site = area(plot),
+    [a, b] = pairs(plot)[edge],
+    front = dist(a, b);
+  const ux = (b[0] - a[0]) / front,
+    uy = (b[1] - a[1]) / front,
+    s = C.Clipper.Orientation(path(plot)) ? 1 : -1;
+  const point = (x, y) => [
+    a[0] + ux * x - s * uy * y,
+    a[1] + uy * x + s * ux * y,
+  ];
+  const depth = ([x, y]) => s * ((y - a[1]) * ux - (x - a[0]) * uy);
+  const high = width >= 10 && front >= 12;
+  const res = use === "Condominium",
+    step = res ? 3.2 : 3.8,
+    open = res ? 0.3 : 0.1;
+  const street = width < 10 ? 6 - width / 2 : Math.min(2, width / 10);
+  const cap = Math.min(site * 10, !high ? 9999 : width < 18 ? 30000 : Infinity);
+  function build(tall) {
+    const gap = tall ? 6 : 3;
+    const base = inset(plot, gap);
+    const slice = (h) =>
+      base
+        .flatMap((p) => {
+          const y = Math.max(street, h / 2 - width);
+          return overlap(p, [
+            point(-3000, y),
+            point(3000, y),
+            point(3000, 3000),
+            point(-3000, 3000),
+          ]);
+        })
+        .sort((a, b) => area(b) - area(a));
+    const maxDepth = Math.max(0, ...base.flat().map(depth));
+    const limit = Math.max(
+      0,
+      Math.min(tall ? Infinity : 22.99, 2 * (width + maxDepth)),
+    );
+    const envelope = [];
+    for (let i = 1; i * step <= limit + 0.0001; i++) {
+      const parts = slice(i * step);
+      if (!parts.length) break;
+      envelope.push(parts);
+    }
+    function design(index) {
+      const floors = [];
+      let gfa = 0,
+        foot = 0;
+      const max = Math.min(envelope.length, Math.ceil(cap / 30));
+      const first = envelope[0]?.[0] || [];
+      const budget = Math.min(
+        site * (1 - open),
+        cap /
+          (index
+            ? Math.max(
+                1,
+                Math.min(max, Math.round(((width + gap) * 2) / step) + 3),
+              )
+            : Math.max(1, Math.min(5, max))),
+        area(first) * (index ? 0.61 : 1),
+      );
+      function shrink(p, target) {
+        if (area(p) <= target) return p;
+        let l = 0,
+          r = 1500,
+          best = [];
+        for (let i = 0; i < 23; i++) {
+          const m = (l + r) / 2,
+            q = inset(p, m)[0] || [];
+          if (area(q) > target) l = m;
+          else {
+            best = q;
+            r = m;
+          }
+        }
+        return best;
+      }
+      const start = shrink(first, budget);
+      for (let i = 0; i < max; i++) {
+        const prev = i ? floors[i - 1].p : start;
+        let p =
+          envelope[i]
+            .flatMap((q) => overlap(prev, q))
+            .sort((a, b) => area(b) - area(a))[0] || [];
+        if (!index && i && i % 4 === 0) p = inset(p, 1.65)[0] || [];
+        if (index && i === 2) p = inset(p, 1.1)[0] || [];
+        if (!i) foot = area(p);
+        p = shrink(p, Math.min(cap, (site - foot) / 0.03) - gfa);
+        const size = area(p);
+        if (size < 30 || !inset(p, 2).length) break;
+        gfa += size;
+        floors.push({ p, size, h: (i + 1) * step });
+      }
+      const height = floors.length * step,
+        space = site - (floors[0]?.size || 0);
+      const access = height >= 23 || gfa >= 10000;
+      const checks = [
+        [
+          "Floor area ratio",
+          gfa / site <= 10.00001,
+          (gfa / site).toFixed(2) + " / 10",
+        ],
+        [
+          "Open space ratio",
+          space >= 0.03 * gfa,
+          gfa ? ((100 * space) / gfa).toFixed(1) + "% ≥ 3%" : "—",
+        ],
+        [
+          "Unbuilt land",
+          space >= open * site - 0.01,
+          Math.round((space / site) * 100) +
+            "% ≥ " +
+            Math.round(open * 100) +
+            "%",
+        ],
+        [
+          "Perimeter clearance",
+          floors.every(
+            (f) =>
+              Math.abs(
+                area(f.p) -
+                  base.reduce(
+                    (v, q) =>
+                      v + overlap(q, f.p).reduce((t, z) => t + area(z), 0),
+                    0,
+                  ),
+              ) < 0.15,
+          ),
+          gap + " m",
+        ],
+        [
+          "Street setback",
+          floors.every((f) => f.p.every((v) => depth(v) >= street - 0.002)),
+          street.toFixed(1) + " m",
+        ],
+        [
+          "Height plane",
+          floors.every((f) =>
+            f.p.every((v) => f.h <= 2 * (width + depth(v)) + 0.005),
+          ),
+          "2 × distance",
+        ],
+        [
+          "Road / frontage",
+          !access || (front >= 12 && width >= (gfa > 30000 ? 18 : 10)),
+          access ? (gfa > 30000 ? 18 : 10) + " m / 12 m" : "Low-rise",
+        ],
+        ["Usable plate", !!floors.length, "≥ 30 m²"],
+      ];
+      return { floors, gfa, height, space, checks };
+    }
+    return {
+      site,
+      front,
+      step,
+      gap,
+      street,
+      cap,
+      envelope,
+      limit,
+      options: [design(0), design(1)],
+      depth,
+      point,
+      open,
+    };
+  }
+  const result = build(high);
+  return high && result.options.every((o) => o.height < 23 && o.gfa < 10000)
+    ? build(false)
+    : result;
+}

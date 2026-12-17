@@ -1,0 +1,226 @@
+import * as T from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { pairs, dist, overlap, inset } from "./engine";
+export function viewer(host, data) {
+  const scene = new T.Scene(),
+    camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 3000);
+  const renderer = new T.WebGLRenderer({
+    antialias: true,
+    preserveDrawingBuffer: true,
+  });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  host.append(renderer.domElement);
+  scene.background = new T.Color(0xeaece9);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.maxPolarAngle = 1.43;
+  controls.minZoom = 0.2;
+  controls.maxZoom = 7;
+  controls.mouseButtons.RIGHT = T.MOUSE.PAN;
+  scene.add(new T.HemisphereLight(0xffffff, 0xd6d1ca, 1.9));
+  const sun = new T.DirectionalLight(0xfff6e7, 2.35);
+  sun.position.set(120, 240, 85);
+  scene.add(sun);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, {
+    left: -180,
+    right: 180,
+    top: 180,
+    bottom: -180,
+    near: 1,
+    far: 700,
+  });
+  sun.shadow.normalBias = 0.16;
+  sun.shadow.bias = -0.0001;
+  let size = 200,
+    frame,
+    group,
+    context,
+    cache;
+  function paint() {
+    if (!frame)
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        renderer.render(scene, camera);
+      });
+  }
+  function resize() {
+    const w = host.clientWidth,
+      h = host.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h);
+    const unit = size / Math.min(w, h) / 2;
+    Object.assign(camera, {
+      left: -w * unit,
+      right: w * unit,
+      top: h * unit,
+      bottom: -h * unit,
+    });
+    camera.updateProjectionMatrix();
+    paint();
+  }
+  new ResizeObserver(resize).observe(host);
+  controls.addEventListener("change", paint);
+  const batches = new Map();
+  function add(g, c) {
+    if (g.index) g = g.toNonIndexed();
+    if (!batches.has(c)) batches.set(c, []);
+    batches.get(c).push(g);
+  }
+  function flush(ctx = false) {
+    const group = new T.Group();
+    for (const [color, list] of batches) {
+      const geo = mergeGeometries(list),
+        mat = new T.MeshStandardMaterial({ color, roughness: 0.85 });
+      if (color === "#00aa93")
+        Object.assign(mat, {
+          transparent: true,
+          opacity: 0.26,
+          depthWrite: false,
+          side: T.DoubleSide,
+        });
+      const mesh = new T.Mesh(geo, mat);
+      mesh.receiveShadow = true;
+      mesh.castShadow = !ctx && !mat.transparent;
+      group.add(mesh);
+    }
+    batches.clear();
+    scene.add(group);
+    return group;
+  }
+  function clear(g) {
+    if (g) {
+      scene.remove(g);
+      g.children.forEach((m) => {
+        m.geometry.dispose();
+        m.material.dispose();
+      });
+    }
+  }
+  function solid(p, y, h, color) {
+    if (p.length < 3) return;
+    const shape = new T.Shape(p.map(([x, z]) => new T.Vector2(x, -z)));
+    add(
+      new T.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false })
+        .rotateX(-Math.PI / 2)
+        .translate(0, y, 0),
+      color,
+    );
+  }
+  function beam([x, z], [u, v], w, y, h, c) {
+    add(
+      new T.BoxGeometry(Math.hypot(u - x, v - z) + 0.05, h, w)
+        .rotateY(-Math.atan2(v - z, u - x))
+        .translate((u + x) / 2, y + h / 2, (v + z) / 2),
+      c,
+    );
+  }
+  const ground = new T.Mesh(
+    new T.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2),
+    new T.MeshStandardMaterial({ color: 0xe1e2da }),
+  );
+  ground.receiveShadow = true;
+  scene.add(ground);
+  for (const [k, n, h, p] of data)
+    if (k !== "building")
+      for (let i = 1; i < p.length; i++) {
+        const w = k === "primary" ? 11 : k === "secondary" ? 8 : 4;
+        beam(p[i - 1], p[i], w + 0.8, 0.01, 0.035, "#faf9f6");
+        beam(p[i - 1], p[i], w, 0.05, 0.035, "#babfba");
+        if (w > 5) beam(p[i - 1], p[i], 0.13, 0.09, 0.02, "#ffffff");
+      }
+  flush(true);
+  function draw(plot, d, opt, vol, fit) {
+    const [x, z] = plot.reduce(
+      ([a, b], [u, v]) => [a + u / plot.length, b + v / plot.length],
+      [0, 0],
+    );
+    if (cache !== JSON.stringify(plot)) {
+      cache = JSON.stringify(plot);
+      clear(context);
+      for (const [k, n, h, p] of data) {
+        if (k !== "building" || p.length < 3) continue;
+        const r = dist([x, z], p[0]);
+        if (r < 250 && overlap(plot, p).length) continue;
+        const elevation = h || 9 + (Math.abs(Math.round(p[0][0])) % 5) * 3;
+        solid(p, 0.1, elevation, "#e9ebe7");
+      }
+      context = flush(true);
+    }
+    clear(group);
+    solid(plot, 0.11, 0.13, "#b9cfaf");
+    pairs(plot).forEach(([a, b]) => beam(a, b, 0.42, 0.25, 0.14, "#f17434"));
+    beam(d.point(0, 0), d.point(d.front, 0), 1, 0.38, 0.14, "#f17434");
+    const option = d.options[opt];
+    if (vol) {
+      d.envelope.forEach((parts, i) =>
+        parts.forEach((p) => {
+          solid(p, 0.25 + i * d.step, d.step - 0.06, "#00aa93");
+          if (i % 3 === 0 || i === d.envelope.length - 1)
+            pairs(p).forEach(([a, b]) =>
+              beam(a, b, 0.13, 0.23 + (i + 1) * d.step, 0.11, "#007565"),
+            );
+        }),
+      );
+    } else {
+      const floors = option.floors;
+      floors.forEach(({ p }, i) => {
+        const y = 0.25 + i * d.step;
+        const glass = inset(p, 0.48)[0] || p;
+        solid(glass, y, d.step - 0.24, opt ? "#405d70" : "#347575");
+        solid(p, y + d.step - 0.24, 0.2, "#fff9e9");
+        solid(p, y + d.step - 0.43, 0.32, "#fffdf5");
+        for (const [a, b] of pairs(glass)) {
+          const count = Math.ceil(dist(a, b) / (opt ? 2 : 3.6));
+          for (let j = 0; j < count; j++) {
+            const x = a[0] + ((b[0] - a[0]) * j) / count,
+              z = a[1] + ((b[1] - a[1]) * j) / count;
+            add(
+              new T.BoxGeometry(
+                opt ? 0.31 : 0.24,
+                d.step - 0.4,
+                0.32,
+              ).translate(x, y + (d.step - 0.4) / 2, z),
+              opt ? "#ddbb8d" : "#c2d5ce",
+            );
+          }
+        }
+        if (!floors[i + 1] || floors[i + 1].size < floors[i].size * 0.93) {
+          const roof = inset(p, 0.6)[0] || [];
+          solid(roof, y + d.step - 0.04, 0.02, "#8eaf71");
+          if (!floors[i + 1]) {
+            const deck = inset(p, 3)[0] || [];
+            solid(deck, y + d.step - 0.02, 0.02, "#d5c3a2");
+          }
+        }
+      });
+    }
+    group = flush();
+    if (fit) {
+      const h = vol ? d.envelope.length * d.step : option.height;
+      const r = Math.max(...plot.map((a) => dist(a, [x, z])));
+      size = Math.max(45, 2.95 * r, 1.2 * h + 1.15 * r);
+      controls.target.set(x, h * 0.41, z);
+      camera.position.set(x + 490, h * 0.41 + 390, z + 350);
+      camera.zoom = 1;
+      controls.update();
+      resize();
+    }
+    paint();
+  }
+  return {
+    draw,
+    north() {
+      camera.position.copy(controls.target).add(new T.Vector3(0, 430, 500));
+      controls.update();
+    },
+    zoom(f) {
+      camera.zoom = T.MathUtils.clamp(camera.zoom * f, 0.2, 7);
+      camera.updateProjectionMatrix();
+      paint();
+    },
+  };
+}

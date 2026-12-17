@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Parcel · Bangkok feasibility studio</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="31"
+          height="32"
+          viewBox="0 0 32 32"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+        >
+          <path d="M2 9 16 2l14 7-14 7zM2 15l14 7 14-7M2 21l14 7 14-7" /></svg
+        >Parcel</strong
+      ><span class="crumb">Bangkok &nbsp; / &nbsp; <b>Silom</b></span>
+      <div class="spacer"></div>
+      <button id="sources">Rulebook ↗</button
+      ><button id="save" class="primary">Export study ↓</button>
+    </header>
+    <main>
+      <section id="view">
+        <div id="scene"></div>
+        <svg id="map" hidden></svg>
+        <div id="modes" class="bar">
+          <button id="model" class="active">3D model</button
+          ><button id="plan">Site plan</button
+          ><button id="volume">Envelope</button>
+        </div>
+        <div id="nav" class="bar">
+          <button id="north" title="Face north">↑</button
+          ><button id="plus" title="Zoom in">+</button
+          ><button id="minus" title="Zoom out">−</button
+          ><button id="fit" title="Fit plot">⛶</button>
+        </div>
+        <div id="editbar" class="bar" hidden>
+          <button id="draw">Draw plot</button><button id="undo">Undo</button
+          ><button id="finish">Finish</button
+          ><button id="reset">Reset site</button>
+        </div>
+        <div id="hint"></div>
+        <footer>
+          <span id="scale"></span
+          ><a href="https://www.openstreetmap.org/copyright" target="_blank"
+            >© OpenStreetMap contributors</a
+          >
+          · Heights estimated where missing
+        </footer>
+      </section>
+      <aside>
+        <div class="row">
+          <small>Site parameters</small><button id="edit">Edit plot ↗</button>
+        </div>
+        <h1>Silom, Bangkok</h1>
+        <div class="row meta">
+          <span class="zone">พ.5-6</span> Commercial zone
+          <span id="land"></span>
+        </div>
+        <div class="inputs">
+          <label
+            >Building use<select id="use">
+              <option>Condominium</option>
+              <option>Office</option>
+            </select></label
+          ><label
+            >Road width (m)<input
+              type="number"
+              id="width"
+              min="2"
+              max="80"
+              step=".5"
+              value="24"
+          /></label>
+        </div>
+        <label class="front">Road frontage<select id="edge"></select></label>
+        <div class="row top">
+          <small>Design options</small><button id="compare">Compare ↗</button>
+        </div>
+        <div id="options"></div>
+        <div id="stats"></div>
+        <div class="row top">
+          <small>Compliance</small><span id="status"></span>
+        </div>
+        <div id="checks"></div>
+        <details>
+          <summary>Floor schedule</summary>
+          <div id="schedule"></div>
+        </details>
+        <p>
+          Concept study · Assumes a single public road and a confirmed zone.
+          Verify access, zoning and survey data before design.
+        </p>
+      </aside>
+    </main>
+    <dialog>
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <article></article>
+    </dialog>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
