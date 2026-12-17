@@ -1,4 +1,6 @@
-import { study, sample, pairs, dist, valid, roofPlan } from "./engine";
+import { review } from "./review";
+import { study, sample, pairs, dist, valid } from "./engine";
+import { facilities, planMarkup, weather, bufferPlan } from "./facilities";
 import { viewer, finishes } from "./scene";
 import data from "./site.json";
 import { exposure, rainfall } from "./sunlight";
@@ -199,6 +201,7 @@ function render(fit = false) {
     $("use").value,
     $("walk").checked ? 3 : 0,
     transit,
+    +$("heightTarget").value,
   );
   d.transit = transit;
   d.extra = $("walk").checked ? 3 : 0;
@@ -212,10 +215,39 @@ function render(fit = false) {
     .map((s, i) => (i ? "B" : "A") + " · " + s.percent + "% shaded")
     .join("     /     ");
   const base = d.extra
-    ? study(plot, edge, width, $("use").value, 0, transit).options[choice]
+    ? study(
+        plot,
+        edge,
+        width,
+        $("use").value,
+        0,
+        transit,
+        +$("heightTarget").value,
+      ).options[choice]
     : null;
   const current = d.options[choice];
-  d.panels = roofPlan(current.floors.at(-1)?.p || [], $("solar").checked);
+  d.plans = d.options.map((o) =>
+    facilities(o, {
+      solar: $("solar").checked,
+      pool: $("pool").checked,
+      parking: $("parking").checked,
+      office: $("use").value === "Office",
+    }),
+  );
+  const plan = d.plans[choice];
+  d.panels = plan.panels;
+  $("poolState").textContent = plan.swim
+    ? plan.swim.length + " × " + plan.swim.width + " m"
+    : $("pool").checked
+      ? "No layout found"
+      : "Off";
+  $("parkingState").textContent = plan.garage
+    ? "~" + plan.cars + " cars"
+    : $("parking").checked
+      ? "No floor 2"
+      : "Off";
+  $("net").textContent = num(plan.available) + " m² remaining after allowances";
+  updateClimate();
   $("roofInfo").textContent = (d.panels.length * 0.425).toFixed(1) + " kWp ↗";
   const signed = (v) => (Math.abs(v) < 0.5 ? "0" : (v > 0 ? "+" : "") + num(v));
   $("insight").textContent = !current.floors.length
@@ -509,10 +541,13 @@ function refreshRain() {
 }
 $("rain").oninput = $("tank").oninput = refreshRain;
 $("walk").onchange = () => render(true);
-$("solar").onchange = () => {
-  if (mode === "model") render();
-  else switchTo("model");
-};
+$("solar").onchange =
+  $("pool").onchange =
+  $("parking").onchange =
+    () => {
+      if (mode === "model") render();
+      else switchTo("model");
+    };
 on("roofInfo", () =>
   show(`<h2>Roof allocation</h2><b>${d.panels.length} modules · ${(d.panels.length * 0.425).toFixed(2)} kWp nominal</b>
 <p>Each illustrated flush panel uses 2 × 1.1 m and assumes a 425 W rating. The grid leaves a 2 m margin, maintenance aisles and part of the roof for planting or services. The preview stops at 500 modules.</p>
@@ -537,78 +572,12 @@ on("local", () =>
 <p><a href="https://thailand.prd.go.th/en/content/category/detail/id/48/iid/545038" target="_blank">Bangkok drainage reports</a> illustrate why roof runoff matters. Compare collection volumes with the same tank. The initial 50 mm rain and 100 m³ tank are editable examples, not local design standards.</p>`),
 );
 on("compare", () =>
-  show(
-    "<h2>Design comparison</h2><p>" +
-      decision() +
-      "</p><table><tr><th>Measure</th><th>Terraced</th><th>Slender</th></tr>" +
-      [
-        "Gross area",
-        "Height",
-        "Floors",
-        "Open land",
-        "Shade · " +
-          $("day").selectedOptions[0].text +
-          " at " +
-          $("hour").value +
-          ":00",
-        "Roof rain (m³)",
-        ...d.options[0].checks.map((c) => c[0]),
-      ]
-        .map(
-          (name, i) =>
-            "<tr><td>" +
-            name +
-            "</td>" +
-            d.options
-              .map(
-                (o) =>
-                  "<td>" +
-                  ([
-                    num(o.gfa) + " m²",
-                    m(o.height),
-                    o.floors.length,
-                    num(o.space) + " m²",
-                    d.light.results[d.options.indexOf(o)].percent + "%",
-                    rainfall(
-                      o.floors[0]?.size || 0,
-                      +$("rain").value,
-                      +$("tank").value,
-                    ).volume.toFixed(1),
-                  ][i] ?? (o.checks[i - 6][1] ? "✓ Pass" : "✕ Fail")) +
-                  "</td>",
-              )
-              .join("") +
-            "</tr>",
-        )
-        .join("") +
-      "</table>",
-  ),
+  review(d, plot, world, choice, mode === "volume", (i) => {
+    choice = i;
+    switchTo("model");
+    $("view").scrollIntoView({ block: "nearest" });
+  }),
 );
-function decision() {
-  const [a, b] = d.options;
-  if (!a.floors.length || !b.floors.length)
-    return "One or both designs have no usable plate. Review the parcel and frontage.";
-  const delta = b.space - a.space,
-    shade = d.light.results[1].percent - d.light.results[0].percent;
-  const words =
-    Math.abs(delta) < 0.5
-      ? "Both leave similar open land."
-      : (delta > 0 ? "B" : "A") +
-        " leaves " +
-        num(Math.abs(delta)) +
-        " m² more open land.";
-  return (
-    words +
-    " " +
-    (shade === 0
-      ? "The sampled shade is equal."
-      : (shade > 0 ? "B" : "A") +
-        " shades " +
-        Math.abs(shade) +
-        " percentage points more of the frontage at this time.") +
-    " Compare height and area below."
-  );
-}
 on("sources", () =>
   show(`<h2>Silom rulebook</h2>
 <b>พ.5-6 · Commercial · 2013 plan scenario</b>
@@ -637,6 +606,11 @@ on("save", () => {
     selectedOption: choice ? "Slender" : "Terraced",
     facade: finish,
     solarModules: d.panels,
+    facilities: d.plans,
+    weather: d.options.map((o, i) =>
+      weather(o, d.plans[i], +$("bearing").value),
+    ),
+    heightTarget: $("heightTarget").selectedOptions[0].text,
     solarKWp: d.panels.length * 0.425,
     shade: {
       dayOfYear: +$("day").value,
@@ -659,3 +633,70 @@ render(true);
 new ResizeObserver(() => {
   if (mode === "plan" && map.clientWidth) mapDraw();
 }).observe(map);
+function updateClimate() {
+  const w = weather(d.options[choice], d.plans[choice], +$("bearing").value);
+  $("exposure").textContent =
+    num(w.profile) +
+    " m² projected face · " +
+    num(w.waterTonnes) +
+    " t pool water · Engineering review required";
+}
+$("bearing").onchange = updateClimate;
+$("heightTarget").onchange = () => render(true);
+on("climateInfo", () => {
+  const o = d.options[choice],
+    w = weather(o, d.plans[choice], +$("bearing").value);
+  const rain = rainfall(
+    o.floors[0]?.size || 0,
+    +$("rain").value,
+    +$("tank").value,
+  );
+  show(`<h2>Weather & structure</h2>
+ <b>Wind from ${$("bearing").selectedOptions[0].text} · ${num(w.profile)} m²</b>
+ <p>Sum of each storey’s projected width × storey height. Try rotating the wind or lowering the height target to see how much façade is exposed. This measure excludes gust speed, terrain, neighbouring towers, pressure and dynamic response. It cannot establish wind resistance.</p>
+ <b>Shape · ${m(o.height)} tall / ${m(w.breadth)} minimum base span</b>
+ <p>Height to minimum base span is ${w.ratio.toFixed(2)}. This is a geometric comparison only. Check load paths, transfer floors, drift, torsion and foundation settlement. <a href="https://solutions.ait.ac.th/wp-content/uploads/2026/03/TM-Nov2025-Earthquake-Engineering-Research-Practice.pdf" target="_blank">AIT research</a> highlights long-period shaking in Bangkok’s soft-soil basin. Site investigation and seismic analysis are outstanding.</p>
+ <b>Roof load · ${w.waterTonnes.toFixed(1)} tonnes of pool water</b>
+ <p>${w.waterTonnes ? 'Illustrative depth 1.2 m at approximately <a href="https://www.usgs.gov/water-science-school/science/facts-about-water" target="_blank">1 tonne/m³</a>. Shell, deck, people and water movement are additional. Test the pool-off option before committing.' : "No pool water in this option."} Confirm slab and column capacity, waterproofing, wind anchorage, saturated planting loads and emergency overflow paths.</p>
+ <b>Rain · ${rain.overflow.toFixed(1)} m³ beyond the tank</b><p>Change rain and tank assumptions in Street life. Confirm local intensity, outfall and flood levels. Keep critical electrical equipment above the site-specific design flood level.</p>
+ <b>Solar exposure</b><p>Use Show shade to compare seasons. Test external shading and glazing separately for indoor heat gain.</p>
+ <p>All structural checks remain open. A qualified local engineer needs the site survey, geotechnical report, materials, structural system and load combinations.</p>`);
+});
+on("programInfo", () => {
+  const o = d.options[choice],
+    p = d.plans[choice];
+  const rows = [
+    ["Stairs, lifts, shafts & circulation", p.core],
+    ["Lobby, security & parcels", p.lobby],
+    ["Utilities, repair store, waste & accessible WC", p.services],
+    [p.room, p.community],
+    ["Parking including circulation", p.garage],
+    ["Remaining floor area", p.available],
+  ];
+  show(`<h2>Space plan</h2><b>${p.swim ? p.swim.length + " × " + p.swim.width + " m pool and 2 m deck" : $("pool").checked ? "No pool layout found on this roof" : "Pool disabled"} · ${p.panels.length} solar modules</b>
+ ${planMarkup(o, p)}
+ <p>Blue panels · turquoise pool · sand deck · planting in green. The pool search tries three sizes with a 1.5 m outer margin. Confirm access, barriers, drainage, plant space and structural capacity. This roof diagram does not resolve vertical access or mechanical equipment.</p>
+ <table>${rows.map(([name, v]) => "<tr><td>" + name + "</td><td>" + v.toFixed(1) + " m²</td></tr>").join("")}</table>
+ <p>Planning allowances only. Each floor reserves 18% or 55 m² for its core, capped at floor area. Ground-floor shared uses draw from the balance. ${p.small ? "A floor is smaller than the core target. " : ""}${p.lobby < 85 || p.services < (p.swim ? 120 : 95) || p.community < (p.office ? 140 : 180) ? "The ground floor cannot hold every target allowance." : ""}</p>
+ <p>Level 2 allowance yields about ${p.cars} cars at 32 m² per car including circulation. Check ramp geometry, accessible bays, EV loading and actual parking requirements separately. Verify lift capacity, independent escape routes, smoke control, sprinklers and backup power. No usable-area or occupancy certification.</p>`);
+});
+on("living", () => {
+  const p = d.plans[choice],
+    o = d.options[choice];
+  show(`<h2>Everyday comfort</h2>
+ <b>Dust & indoor air</b><p>A <a target="_blank" href="https://www.tci-thaijo.org/en/articles/social04-269862">survey of 408 Bangkok condo residents</a> reported frequent dust on furniture and in rooms, plus parking shortages. Plan a washable entry zone, accessible filter cabinets and outdoor-air intakes away from exhaust. Verify ventilation and filtration with an engineer.</p>
+ <b>Street noise & cooking odours</b>${bufferPlan(o, d)}
+ <p>Amber marks the first 32% of the footprint depth from the selected road. Consider circulation, storage and service rooms here. Prioritise the green side for bedrooms or quiet work. Test traffic noise on site. Separate kitchen exhaust from fresh-air intakes. This is a zoning idea, not an acoustic simulation.</p>
+ <b>Shared repairs & leakage</b><p>In a <a target="_blank" href="https://re.kbu.ac.th/pdf_read.php?p_id=57AB564D-61EA-48CB-B5B6-1E7A2AEB84EA&type=full#page=2">four-building study</a>, 13 of 46 complaints concerned common-property repairs. Provide reachable valve cupboards, labelled isolation points, leak sensors and inspection access. The current plan reserves ${num(p.services)} m² for shared services including maintenance.</p>
+ <b>Parking pressure</b><p>Compare the parking allowance against expected need. ${num(p.garage)} m² allocated, about ${p.cars} cars. <label>Expected cars<input type="number" id="demand" min="0" placeholder="Enter your estimate"></label></p><b id="shortfall"></b>
+ <p>These studies describe specific samples. Demand for this site still needs resident interviews and local counts.</p>`);
+  $("demand").oninput = (e) => {
+    const n = e.target.valueAsNumber;
+    $("shortfall").textContent = !(n >= 0)
+      ? ""
+      : n > p.cars
+        ? Math.ceil(n - p.cars) +
+          " more bays requested · review transit, shared parking or another level."
+        : "Within the area allowance. Check actual layout.";
+  };
+});

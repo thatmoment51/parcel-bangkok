@@ -66,7 +66,15 @@ export function valid(p) {
       }),
   );
 }
-export function study(plot, edge, width, use, extra = 0, transit = false) {
+export function study(
+  plot,
+  edge,
+  width,
+  use,
+  extra = 0,
+  transit = false,
+  heightTarget = Infinity,
+) {
   const site = area(plot),
     [a, b] = pairs(plot)[edge],
     front = dist(a, b);
@@ -118,7 +126,11 @@ export function study(plot, edge, width, use, extra = 0, transit = false) {
       const floors = [];
       let gfa = 0,
         foot = 0;
-      const max = Math.min(envelope.length, Math.ceil(cap / 30));
+      const max = Math.min(
+        envelope.length,
+        Math.ceil(cap / 30),
+        Math.floor(heightTarget / step),
+      );
       const reserve = Math.max(gap, street) + extra;
       const first =
         (extra ? slice(2 * (width + reserve))[0] : envelope[0]?.[0]) || [];

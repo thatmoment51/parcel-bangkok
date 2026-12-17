@@ -94,13 +94,59 @@
           />
         </label>
         <div class="row top">
-          <small>Design options</small><button id="compare">Compare ↗</button>
+          <small>Design options</small
+          ><button id="compare">Design review ↗</button>
         </div>
         <div id="options"></div>
         <div class="row" id="finishes" role="group" aria-label="Façade finish">
           <span>Façade · <b id="finishName">Terracotta</b></span>
         </div>
         <div id="stats"></div>
+        <div class="program">
+          <div class="row">
+            <b>Building essentials</b
+            ><button id="programInfo">Space plan ↗</button>
+          </div>
+          <label class="row"
+            ><input id="pool" type="checkbox" checked /> Roof pool
+            <span id="poolState"></span
+          ></label>
+          <label class="row"
+            ><input id="parking" type="checkbox" checked /> Level 2 parking
+            <span id="parkingState"></span
+          ></label>
+          <p id="net"></p>
+          <div class="row"><button id="living">Resident needs ↗</button></div>
+        </div>
+        <div class="program climate">
+          <div class="row">
+            <b>Weather & structure</b><button id="climateInfo">Review ↗</button>
+          </div>
+          <div class="row">
+            <label
+              >Wind from<select id="bearing">
+                <option value="0">North</option>
+                <option value="45">North-east</option>
+                <option value="90">East</option>
+                <option value="135">South-east</option>
+                <option value="180">South</option>
+                <option value="225">South-west</option>
+                <option value="270">West</option>
+                <option value="315">North-west</option>
+              </select></label
+            >
+            <label
+              >Height target<select id="heightTarget">
+                <option value="Infinity">No limit added</option>
+                <option value="90">90 m</option>
+                <option value="60">60 m</option>
+                <option value="45">45 m</option>
+                <option value="22">22 m</option>
+              </select></label
+            >
+          </div>
+          <p id="exposure"></p>
+        </div>
         <div id="street">
           <div class="row">
             <b>Street life</b><button id="local">Why Silom? ↗</button>

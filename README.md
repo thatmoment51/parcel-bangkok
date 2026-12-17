@@ -26,3 +26,11 @@ The sample parcel is hypothetical. Confirm the zone and road access independentl
 ## Verification
 
 Run `node smoke.mjs` after building with Chrome installed and CHROME_PATH set to its executable if needed. Screenshots go to the ignored .private folder. Unit tests cover open space, offsets, frontage, road and office thresholds, shadows, roof collection and module placement. The stress suite exercises 72 rotated plots. Office operating area is screened using GFA and no 500 m transit exception unless the user confirms it.
+
+## Design review and resident needs
+
+Design review renders the two alternatives at the same scale and compares the chosen priority in physical units. The roof search tests three pool sizes, four orientations and a finite grid of centres. A failed search does not prove that no other layout exists. The illustrated water mass assumes 1.2 m depth. Solar modules overlapping the deck buffer are removed.
+
+Space plan allocates floor area for circulation, services and shared uses. The level 2 parking estimate uses 32 m² per car. These are editable concept choices or fixed budgeting assumptions, not verified room layouts, an egress plan or compliance with parking requirements. Resident needs links two Bangkok studies and illustrates a possible street buffer. The 32% depth band is illustrative.
+
+The weather view measures projected geometric area from a selected azimuth. It does not calculate wind pressure, structural strength, earthquake resistance or foundation capacity. Height targets modify concepts without changing the regulatory envelope. Review all loads with the local design team before relying on any proposal.

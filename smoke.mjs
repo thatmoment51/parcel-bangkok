@@ -28,6 +28,39 @@ try {
   await p.waitForTimeout(1400);
   await p.screenshot({ path: ".private/view.png" });
   const stats = await p.locator("#stats").innerText();
+  await p.click("#compare");
+  await expect(p.locator(".portrait img")).toHaveCount(2);
+  await p.screenshot({ path: ".private/review.png" });
+  for (let j = 0; j < 6; j++) await p.click('[data-priority="' + j + '"]');
+  await p.click('[data-priority="1"]');
+  await expect(p.locator("#advice")).toContainText("Terraced");
+  await p.pdf({
+    path: ".private/review.pdf",
+    format: "A4",
+    printBackground: true,
+  });
+  await p.click("#open0");
+  await expect(p.locator("#poolState")).toContainText("20 × 6");
+  await p.click("#programInfo");
+  await expect(p.locator(".roofSketch")).toBeVisible();
+  await p.screenshot({ path: ".private/program.png" });
+  await p.keyboard.press("Escape");
+  await p.click("#living");
+  await p.fill("#demand", "100");
+  await expect(p.locator("#shortfall")).toContainText("31 more");
+  await p.keyboard.press("Escape");
+  await p.selectOption("#bearing", "90");
+  await p.click("#climateInfo");
+  await expect(p.locator("article")).toContainText("144.0 tonnes");
+  await p.keyboard.press("Escape");
+  await p.uncheck("#pool");
+  await p.uncheck("#parking");
+  await expect(p.locator("#exposure")).toContainText("0 t pool");
+  await p.check("#pool");
+  await p.check("#parking");
+  await p.selectOption("#heightTarget", "45");
+  await expect(p.locator("#options")).toContainText("44.8 m");
+  await p.selectOption("#heightTarget", "Infinity");
   for (const finish of ["Sage", "Blue glass", "Original", "Terracotta"]) {
     await p.click('#finishes [title="' + finish + '"]');
     await expect(p.locator("#finishName")).toHaveText(finish);

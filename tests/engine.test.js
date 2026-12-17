@@ -211,3 +211,53 @@ test("stress 72 rotated irregular site and road combinations", () => {
     }
   }
 });
+import { facilities, weather } from "../facilities.js";
+test("roof allocations and room budget agree with massing", () => {
+  for (const width of [5, 12, 24])
+    for (const o of study(sample, 0, width, "Condominium").options) {
+      const plan = facilities(o, { pool: true, parking: true, solar: true });
+      const sum =
+        plan.core +
+        plan.lobby +
+        plan.services +
+        plan.community +
+        plan.garage +
+        plan.available;
+      assert.ok(Math.abs(sum - o.gfa) < 0.001);
+      if (plan.swim) {
+        assert.ok(
+          plan.panels.every((p) => overlap(p, plan.swim.deck).length === 0),
+        );
+        assert.ok(
+          Math.abs(
+            area(overlap(o.floors.at(-1).p, plan.swim.deck)[0]) -
+              area(plan.swim.deck),
+          ) < 0.01,
+        );
+      }
+    }
+});
+test("projected area uses floor widths and respects height target", () => {
+  const o = study(sample, 0, 24, "Condominium", 0, false, 45).options[0];
+  assert.ok(o.height <= 45);
+  const rect = {
+    height: 3,
+    floors: [
+      {
+        p: [
+          [0, 0],
+          [40, 0],
+          [40, 15],
+          [0, 15],
+        ],
+        h: 3,
+      },
+    ],
+  };
+  assert.equal(weather(rect, {}, 0).profile, 120);
+  assert.ok(Math.abs(weather(rect, {}, 90).profile - 45) < 0.001);
+  assert.equal(
+    weather(rect, { swim: { length: 20, width: 6 } }, 0).waterTonnes,
+    144,
+  );
+});

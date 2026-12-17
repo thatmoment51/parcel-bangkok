@@ -273,6 +273,13 @@ export function viewer(host, data) {
           const roof = inset(p, 0.6)[0] || [];
           solid(roof, y + d.step - 0.04, 0.02, "#8eaf71");
           if (!floors[i + 1]) {
+            const pool = d.plans[opt].swim;
+            if (pool) {
+              solid(pool.deck, y + d.step - 0.02, 0.009, "#edc18b");
+              solid(pool.water, y + d.step - 0.011, 0.007, "#05bcd5");
+              for (const [a, b] of pool.lanes)
+                beam(a, b, 0.12, y + d.step - 0.004, 0.004, "#c2f8ff");
+            }
             for (const panel of d.panels)
               solid(panel, y + d.step - 0.02, 0.02, "#1b4056");
           } else {
@@ -321,6 +328,54 @@ export function viewer(host, data) {
   }
   return {
     draw,
+    portraits(plot, d, choice, volume, panels) {
+      const oldSize = renderer.getSize(new T.Vector2());
+      const ratio = renderer.getPixelRatio();
+      const [x, z] = plot.reduce(
+        ([a, b], [u, v]) => [a + u / plot.length, b + v / plot.length],
+        [0, 0],
+      );
+      const height = Math.max(...d.options.map((o) => o.height));
+      const radius = Math.max(...plot.map((p) => dist(p, [x, z])));
+      const span = Math.max(12, 1.15 * height + 1.32 * radius, 1.7 * radius);
+      const cam = new T.OrthographicCamera(
+        -span * 0.8,
+        span * 0.8,
+        span * 0.5,
+        -span * 0.5,
+        0.1,
+        3800,
+      );
+      cam.position.set(x + 1225, height * 0.43 + 975, z + 875);
+      cam.lookAt(x, height * 0.43, z);
+      const hidden = scene.children.filter(
+        (o) => o.visible && (o.isMesh || o.isGroup) && o !== group,
+      );
+      const background = scene.background;
+      try {
+        renderer.setPixelRatio(1);
+        renderer.setSize(768, 480, false);
+        return d.options.map((_, i) => {
+          draw(
+            plot,
+            { ...d, showLight: false, panels: panels[i] },
+            i,
+            false,
+            false,
+          );
+          hidden.forEach((o) => (o.visible = false));
+          scene.background = new T.Color(i ? "#e6eef4" : "#e5f0e8");
+          renderer.render(scene, cam);
+          return renderer.domElement.toDataURL("image/png");
+        });
+      } finally {
+        scene.background = background;
+        hidden.forEach((o) => (o.visible = true));
+        renderer.setPixelRatio(ratio);
+        renderer.setSize(oldSize.x, oldSize.y, false);
+        draw(plot, d, choice, volume, false);
+      }
+    },
     north() {
       camera.position.copy(controls.target).add(new T.Vector3(0, 430, 500));
       controls.update();
