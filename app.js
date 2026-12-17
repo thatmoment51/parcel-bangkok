@@ -1,5 +1,5 @@
 import { study, sample, pairs, dist, valid, roofPlan } from "./engine";
-import { viewer } from "./scene";
+import { viewer, finishes } from "./scene";
 import data from "./site.json";
 import { exposure, rainfall } from "./sunlight";
 const $ = (id) => document.getElementById(id),
@@ -162,6 +162,31 @@ function mapDraw() {
   $("finish").hidden = !draft;
   $("draw").textContent = draft ? "Cancel" : "Draw plot";
 }
+let finish = "Terracotta";
+for (const [name, colors] of Object.entries(finishes)) {
+  const swatch = document.createElement("button");
+  swatch.title = name;
+  swatch.setAttribute("aria-label", name);
+  swatch.setAttribute("aria-pressed", String(name === finish));
+  swatch.style.background =
+    "linear-gradient(135deg," +
+    colors.glass +
+    " 50%," +
+    colors.accent +
+    " 50%)";
+  swatch.onclick = () => {
+    finish = name;
+    $("finishName").textContent = name;
+    for (const b of $("finishes").querySelectorAll("button"))
+      b.setAttribute("aria-pressed", String(b === swatch));
+    if (mode !== "model") switchTo("model");
+    else {
+      d.finish = name;
+      world?.draw(plot, d, choice, false, false);
+    }
+  };
+  $("finishes").append(swatch);
+}
 function render(fit = false) {
   const width = Math.min(80, Math.max(2, +$("width").value));
   $("transitRow").hidden =
@@ -177,6 +202,7 @@ function render(fit = false) {
   );
   d.transit = transit;
   d.extra = $("walk").checked ? 3 : 0;
+  d.finish = finish;
   d.light = exposure(d, +$("day").value, +$("hour").value);
   d.showLight =
     mode === "model" && $("sunToggle").getAttribute("aria-pressed") === "true";
@@ -609,6 +635,7 @@ on("save", () => {
     pedestrianReserve: d.extra,
     transitException: d.transit,
     selectedOption: choice ? "Slender" : "Terraced",
+    facade: finish,
     solarModules: d.panels,
     solarKWp: d.panels.length * 0.425,
     shade: {

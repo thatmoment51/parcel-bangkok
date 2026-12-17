@@ -2,6 +2,36 @@ import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { pairs, dist, overlap, inset } from "./engine";
+export const finishes = {
+  Terracotta: {
+    glass: "#287b88",
+    upper: "#42969c",
+    trim: "#fff1d6",
+    fin: "#efa469",
+    accent: "#c95331",
+  },
+  Sage: {
+    glass: "#316255",
+    upper: "#58927e",
+    trim: "#f6efce",
+    fin: "#dbc083",
+    accent: "#91bd60",
+  },
+  "Blue glass": {
+    glass: "#275784",
+    upper: "#358cc1",
+    trim: "#ecf8ff",
+    fin: "#afd2ea",
+    accent: "#29c5ce",
+  },
+  Original: {
+    glass: "#347575",
+    upper: "#347575",
+    trim: "#fffdf5",
+    fin: "#c2d5ce",
+    accent: "#fffdf5",
+  },
+};
 export function viewer(host, data) {
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 3000);
@@ -194,12 +224,34 @@ export function viewer(host, data) {
       );
     } else {
       const floors = option.floors;
+      const finish =
+        d.finish === "Original" && opt
+          ? {
+              ...finishes.Original,
+              glass: "#405d70",
+              upper: "#405d70",
+              fin: "#ddbb8d",
+            }
+          : finishes[d.finish];
       floors.forEach(({ p }, i) => {
         const y = 0.25 + i * d.step;
         const glass = inset(p, 0.48)[0] || p;
-        solid(glass, y, d.step - 0.24, opt ? "#405d70" : "#347575");
+        const accent =
+          i === 0 || (i + 1) % (opt ? 6 : 4) === 0 || i === floors.length - 1;
+        solid(
+          glass,
+          y,
+          d.step - 0.24,
+          Math.floor(i / (opt ? 6 : 4)) % 2 ? finish.upper : finish.glass,
+        );
         solid(p, y + d.step - 0.24, 0.2, "#fff9e9");
-        solid(p, y + d.step - 0.43, 0.32, "#fffdf5");
+        const band = accent && d.finish !== "Original" ? 0.72 : 0.43;
+        solid(
+          p,
+          y + d.step - band,
+          band - 0.11,
+          accent ? finish.accent : finish.trim,
+        );
         for (const [a, b] of pairs(glass)) {
           const count = Math.ceil(dist(a, b) / (opt ? 2 : 3.6));
           for (let j = 0; j < count; j++) {
@@ -211,7 +263,9 @@ export function viewer(host, data) {
                 d.step - 0.4,
                 0.32,
               ).translate(x, y + (d.step - 0.4) / 2, z),
-              opt ? "#ddbb8d" : "#c2d5ce",
+              d.finish !== "Original" && j % 4 === 0
+                ? finish.accent
+                : finish.fin,
             );
           }
         }

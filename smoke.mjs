@@ -27,6 +27,12 @@ try {
   await expect(p.locator("canvas")).toBeVisible();
   await p.waitForTimeout(1400);
   await p.screenshot({ path: ".private/view.png" });
+  const stats = await p.locator("#stats").innerText();
+  for (const finish of ["Sage", "Blue glass", "Original", "Terracotta"]) {
+    await p.click('#finishes [title="' + finish + '"]');
+    await expect(p.locator("#finishName")).toHaveText(finish);
+    expect(await p.locator("#stats").innerText()).toBe(stats);
+  }
   await p.click("#sunToggle");
   await expect(p.locator("#shadeResults")).toContainText("68%");
   await p.check("#walk");
