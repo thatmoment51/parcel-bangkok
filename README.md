@@ -34,3 +34,9 @@ Design review renders the two alternatives at the same scale and compares the ch
 Space plan allocates floor area for circulation, services and shared uses. The level 2 parking estimate uses 32 m² per car. These are editable concept choices or fixed budgeting assumptions, not verified room layouts, an egress plan or compliance with parking requirements. Resident needs links two Bangkok studies and illustrates a possible street buffer. The 32% depth band is illustrative.
 
 The weather view measures projected geometric area from a selected azimuth. It does not calculate wind pressure, structural strength, earthquake resistance or foundation capacity. Height targets modify concepts without changing the regulatory envelope. Review all loads with the local design team before relying on any proposal.
+
+## Inside
+
+Choose Inside to inspect a stacked cutaway, then Floor plan to open a numbered home or work bay. Floor outlines come from the massing calculation. The generator tests a shared 14 × 5 m core on nested floor plates, aligns a circulation spine with its centre, then clips modular bays at the perimeter. An upper floor that cannot share the core is flagged and contributes no units. The floor plan rotates to the longest edge for readability. Unassigned area is left visible. Ground-floor and parking diagrams illustrate zoning only.
+
+Inside compares both schemes using a user-selected module width. The 90% net factor applies only to counted bays. Residents and parking demand are scenario assumptions. Floor yield is intentionally separate from the preliminary gross-area budget. These diagrams do not verify accessibility, travel distances, stair separation, fire exits, light, ventilation or legal saleable area. Use Export study while Inside is open to include the selected concept's interior geometry. Local floor drawing coordinates are rotated, while cell points use the same site coordinates as the floor plates.

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { palette } from "./interior.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { pairs, dist, overlap, inset } from "./engine";
@@ -212,6 +213,8 @@ export function viewer(host, data) {
     pairs(plot).forEach(([a, b]) => beam(a, b, 0.42, 0.25, 0.14, "#f17434"));
     beam(d.point(0, 0), d.point(d.front, 0), 1, 0.38, 0.14, "#f17434");
     const option = d.options[opt];
+    const section = d.section;
+    context.visible = !section;
     if (vol) {
       d.envelope.forEach((parts, i) =>
         parts.forEach((p) => {
@@ -235,6 +238,34 @@ export function viewer(host, data) {
           : finishes[d.finish];
       floors.forEach(({ p }, i) => {
         const y = 0.25 + i * d.step;
+        if (section && i > section.index) return;
+        if (section && i === section.index) {
+          solid(p, y, 0.18, "#d8d9d2");
+          for (const c of section.cells) {
+            solid(c.points, y + 0.18, 0.075, palette[c.kind]);
+            if (c.kind !== "hall") {
+              for (const [a, b] of pairs(c.points)) {
+                const door = c.entry || c.gap;
+                if (
+                  door &&
+                  door.every(
+                    (v) =>
+                      Math.abs(dist(a, v) + dist(v, b) - dist(a, b)) < 0.02,
+                  )
+                ) {
+                  const [u, v] = [...door].sort(
+                    (x, z) => dist(a, x) - dist(a, z),
+                  );
+                  beam(a, u, 0.13, y + 0.26, 0.8, "#fbf8ef");
+                  beam(v, b, 0.13, y + 0.26, 0.8, "#fbf8ef");
+                } else beam(a, b, 0.13, y + 0.26, 0.8, "#fbf8ef");
+              }
+            }
+          }
+          for (const [a, b] of pairs(p))
+            beam(a, b, 0.24, y + 0.24, 0.85, "#305951");
+          return;
+        }
         const glass = inset(p, 0.48)[0] || p;
         const accent =
           i === 0 || (i + 1) % (opt ? 6 : 4) === 0 || i === floors.length - 1;
@@ -320,6 +351,15 @@ export function viewer(host, data) {
       size = Math.max(45, 2.95 * r, 1.2 * h + 1.15 * r);
       controls.target.set(x, h * 0.41, z);
       camera.position.set(x + 490, h * 0.41 + 390, z + 350);
+      if (section) {
+        const [u, v] = section.center;
+        size = Math.max(
+          12,
+          2.45 * Math.max(...section.plate.map((q) => dist(q, [u, v]))),
+        );
+        controls.target.set(u, section.index * d.step, v);
+        camera.position.set(u + 140, section.index * d.step + 630, v + 245);
+      }
       camera.zoom = 1;
       controls.update();
       resize();
@@ -358,7 +398,7 @@ export function viewer(host, data) {
         return d.options.map((_, i) => {
           draw(
             plot,
-            { ...d, showLight: false, panels: panels[i] },
+            { ...d, section: null, showLight: false, panels: panels[i] },
             i,
             false,
             false,

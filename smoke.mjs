@@ -1,5 +1,5 @@
 import { chromium, expect } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 mkdirSync(".private", { recursive: true });
 const b = await chromium.launch({
   executablePath:
@@ -28,6 +28,47 @@ try {
   await p.waitForTimeout(1400);
   await p.screenshot({ path: ".private/view.png" });
   const stats = await p.locator("#stats").innerText();
+  await p.click("#inside");
+  await expect(p.locator("#floorTitle")).toContainText("Floor 3");
+  await p.waitForTimeout(300);
+  await p.screenshot({ path: ".private/inside.png" });
+  await p.click("#flat");
+  await p.screenshot({ path: ".private/plan.png" });
+  const exported = p.waitForEvent("download");
+  await p.click("#save");
+  const saved = JSON.parse(readFileSync(await (await exported).path(), "utf8"));
+  expect(saved.interior.levels.length).toBe(22);
+  expect(saved.interior.estimates[0].count).toBe(
+    saved.interior.levels.reduce((s, f) => s + f.count, 0),
+  );
+  await p.locator("[data-unit]").first().click();
+  await expect(p.locator(".unitSketch")).toBeVisible();
+  await p.screenshot({ path: ".private/flat.png" });
+  await p.keyboard.press("Escape");
+  await p.selectOption("#scheme", "1");
+  await p.selectOption("#storey", "1");
+  await expect(p.locator("#floorTitle")).toContainText("Parking");
+  await p.locator("#scrub").fill("1");
+  await expect(p.locator("#floorTitle")).toContainText("Arrival");
+  await p.selectOption("#bay", "8");
+  await p.fill("#people", "3");
+  await p.fill("#carRate", "0.8");
+  await p.selectOption("#scheme", "0");
+  await p.selectOption("#storey", "2");
+  await p.click("#cut");
+  await p.click("#back");
+  await p.selectOption("#use", "Office");
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.click("#inside");
+  await p.click("#flat");
+  await expect(p.locator("#yields")).toContainText("Workplaces");
+  await p.screenshot({ path: ".private/office-mobile.png" });
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  await p.click("#back");
+  await p.setViewportSize({ width: 1280, height: 850 });
+  await p.selectOption("#use", "Condominium");
   await p.click("#compare");
   await expect(p.locator(".portrait img")).toHaveCount(2);
   await p.screenshot({ path: ".private/review.png" });

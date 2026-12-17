@@ -261,3 +261,34 @@ test("projected area uses floor widths and respects height target", () => {
     144,
   );
 });
+import { floorsFor, yieldFor } from "../interior.js";
+test("interior bays stay inside the plate and never overlap", () => {
+  for (const use of ["Office", "Condominium"])
+    for (const o of study(sample, 0, 24, use).options) {
+      const plan = facilities(o, { parking: true, office: use === "Office" });
+      const floors = floorsFor(o, plan);
+      assert.equal(floors[0].count + floors[1].count, 0);
+      assert.ok(floors[2].count > 0);
+      for (const f of floors) {
+        const bays = f.cells.filter((c) => c.entry);
+        assert.equal(f.count, bays.length);
+        if (!f.core) assert.equal(f.count, 0);
+        assert.ok(f.net <= f.size);
+        for (const [i, c] of f.cells.entries()) {
+          const covered = overlap(c.shape, f.outline).reduce(
+            (sum, p) => sum + area(p),
+            0,
+          );
+          assert.ok(Math.abs(covered - c.area) < 0.05);
+          for (const other of f.cells.slice(i + 1))
+            assert.ok(
+              !overlap(c.shape, other.shape).length,
+              c.label + " overlaps " + other.label,
+            );
+        }
+      }
+      const totals = yieldFor(floors, plan, 2, 0.5);
+      assert.ok(totals.net <= plan.available);
+      assert.equal(totals.shortfall, Math.max(0, totals.demand - plan.cars));
+    }
+});

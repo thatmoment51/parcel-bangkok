@@ -1,4 +1,5 @@
 import { review } from "./review";
+import { floorsFor, yieldFor, drawing, inspect, palette } from "./interior";
 import { study, sample, pairs, dist, valid } from "./engine";
 import { facilities, planMarkup, weather, bufferPlan } from "./facilities";
 import { viewer, finishes } from "./scene";
@@ -348,6 +349,7 @@ function render(fit = false) {
   $("level").max = Math.max(1, d.envelope.length);
   $("level").value = $("level").max;
   $("sliceInfo").textContent = m(d.envelope.length * d.step);
+  if (mode === "inside") return showFloor(true);
   if (mode === "plan") return mapDraw();
   $("scale").textContent = "";
   hint.textContent = !o.floors.length
@@ -377,16 +379,21 @@ $("level").oninput = () => {
   );
 };
 function switchTo(next) {
+  $("studio").hidden = next !== "inside";
+  $("siteControls").hidden = next === "inside";
+  $("drawing").hidden = true;
+  $("nav").hidden = false;
+  document.querySelector("aside").scrollTop = 0;
   mode = next;
   draft = null;
   map.toggleAttribute("hidden", mode !== "plan");
   $("editbar").hidden = mode !== "plan";
   $("scene").hidden = mode === "plan";
-  for (const b of ["model", "volume", "plan"])
+  for (const b of ["model", "volume", "plan", "inside"])
     $(b).classList.toggle("active", mode === b);
   render(true);
 }
-for (const b of ["model", "volume", "plan"]) on(b, () => switchTo(b));
+for (const b of ["model", "volume", "plan", "inside"]) on(b, () => switchTo(b));
 on("edit", () => {
   switchTo("plan");
   $("view").scrollIntoView({ block: "nearest" });
@@ -604,6 +611,16 @@ on("save", () => {
     pedestrianReserve: d.extra,
     transitException: d.transit,
     selectedOption: choice ? "Slender" : "Terraced",
+    interior:
+      mode === "inside"
+        ? {
+            bayWidth: +$("bay").value,
+            peopleFactor: +$("people").value,
+            carsPerUnit: +$("carRate").value,
+            estimates: totals(),
+            levels: levels[choice],
+          }
+        : undefined,
     facade: finish,
     solarModules: d.panels,
     facilities: d.plans,
@@ -700,3 +717,204 @@ on("living", () => {
         : "Within the area allowance. Check actual layout.";
   };
 });
+let levels = [],
+  floorIndex = 2,
+  flat = false,
+  lastUse;
+function totals() {
+  const people = Math.min(100, Math.max(0.5, +$("people").value));
+  const rate = Math.min(5, Math.max(0, +$("carRate").value));
+  return levels.map((f, i) => yieldFor(f, d.plans[i], people, rate));
+}
+function yieldTable() {
+  const estimates = totals(),
+    office = d.plans[0].office;
+  const rows = [
+    [office ? "Office bays" : "Est. flats", "count"],
+    [office ? "Net office m²" : "Est. sellable m²", "net"],
+    [office ? "Workplaces" : "Residents", "occupants"],
+    ["Parking demand", "demand"],
+    ["Parking allowance", "parking"],
+    ["Extra bays needed", "shortfall"],
+    ["Floors without core", "unserved"],
+  ];
+  $("yields").innerHTML =
+    "<table><tr><th>Estimate</th><th>A</th><th>B</th></tr>" +
+    rows
+      .map(
+        ([label, key]) =>
+          "<tr><td>" +
+          label +
+          "</td>" +
+          estimates
+            .map(
+              (e, i) =>
+                '<td class="' +
+                (i === choice ? "focus" : "") +
+                (["shortfall", "unserved"].includes(key) && e[key]
+                  ? " fail"
+                  : "") +
+                '">' +
+                num(e[key]) +
+                "</td>",
+            )
+            .join("") +
+          "</tr>",
+      )
+      .join("") +
+    "</table>";
+}
+function showFloor(rebuild = false) {
+  const office = d.plans[choice].office;
+  if (lastUse !== office) {
+    $("people").value = office ? 10 : 2;
+    $("carRate").value = office ? 0.2 : 0.5;
+    lastUse = office;
+  }
+  $("peopleLabel").textContent = office ? "m² per desk" : "People / home";
+  $("carLabel").textContent = office ? "Cars per desk" : "Cars per home";
+  if (rebuild)
+    levels = d.options.map((o, i) => floorsFor(o, d.plans[i], +$("bay").value));
+  const floors = levels[choice];
+  floorIndex = Math.min(
+    Math.max(0, floorIndex),
+    Math.max(0, floors.length - 1),
+  );
+  const f = floors[floorIndex];
+  $("scheme").value = choice;
+  $("storey").innerHTML = floors
+    .map((v, i) => '<option value="' + i + '">Floor ' + (i + 1) + "</option>")
+    .join("");
+  $("storey").value = floorIndex;
+  $("scrub").max = Math.max(1, floors.length);
+  $("scrub").value = floorIndex + 1;
+  $("scrub").disabled = !f;
+  $("floorTitle").textContent = f
+    ? "Floor " + (floorIndex + 1) + " · " + f.type
+    : "No floor fits";
+  $("drawing").hidden = !!f && !flat;
+  $("scene").hidden = flat || !f;
+  $("nav").hidden = flat || !f;
+  $("flat").classList.toggle("active", flat);
+  $("cut").classList.toggle("active", !flat);
+  $("scale").textContent = "";
+  $("drawing").innerHTML = f && flat ? drawing(f) : "";
+  yieldTable();
+  if (!f) {
+    $("floorData").textContent = "Return to site to change your plot.";
+    hint.textContent = "No usable floor on this site";
+    return;
+  }
+  const legend = {
+    stair: "Stairs",
+    lift: "Lift",
+    service: "Services",
+    hall: "Corridor",
+    suite: "Large unit",
+    studio: "Compact unit",
+    office: "Office bay",
+    lobby: "Arrival",
+    gym: "Shared",
+    parking: "Parking",
+  };
+  $("floorData").innerHTML =
+    '<div class="row"><b>' +
+    num(f.size) +
+    " m² gross</b><span>" +
+    m(f.h - d.step) +
+    " above grade</span></div><p>" +
+    (!f.core
+      ? "Core does not fit. Excluded from yield."
+      : f.count
+        ? f.count + " candidate units · " + num(f.net) + " m² net"
+        : f.type === "Parking"
+          ? "Parking allocation only. Ramp and stall paths unresolved."
+          : f.type === "Arrival"
+            ? "Ground-floor zoning concept. Room sizes require review."
+            : "No bays meet the screening criteria.") +
+    '</p><div id="legend">' +
+    [...new Set(f.cells.map((c) => c.kind))]
+      .map(
+        (k) =>
+          '<span><i style="background:' +
+          palette[k] +
+          '"></i>' +
+          legend[k] +
+          "</span>",
+      )
+      .join("") +
+    "</div>";
+  hint.textContent = flat
+    ? f.count
+      ? "Select a numbered unit to see its layout"
+      : "S1 / S2 · Proposed stairs · MEP · Services"
+    : "Drag to orbit · Floor plan shows individual bays";
+  if (flat) return;
+  const plate = d.options[choice].floors[floorIndex].p;
+  const center = [0, 1].map(
+    (k) =>
+      (Math.min(...plate.map((q) => q[k])) +
+        Math.max(...plate.map((q) => q[k]))) /
+      2,
+  );
+  if (!world) {
+    flat = true;
+    return showFloor();
+  }
+  world.draw(
+    plot,
+    { ...d, section: { ...f, center, plate } },
+    choice,
+    false,
+    true,
+  );
+}
+on("back", () => switchTo("model"));
+on("flat", () => {
+  flat = true;
+  showFloor();
+});
+on("cut", () => {
+  flat = false;
+  showFloor();
+});
+$("scheme").onchange = (e) => {
+  choice = +e.target.value;
+  render(true);
+};
+$("storey").onchange = (e) => {
+  floorIndex = +e.target.value;
+  showFloor();
+};
+$("scrub").oninput = (e) => {
+  floorIndex = +e.target.value - 1;
+  showFloor();
+};
+$("bay").onchange = () => showFloor(true);
+for (const id of ["people", "carRate"]) {
+  $(id).oninput = yieldTable;
+  $(id).onchange = (e) => {
+    const a = e.target;
+    a.value = Math.max(+a.min, Math.min(+a.max, +a.value));
+    yieldTable();
+  };
+}
+function pick(e) {
+  const id = e.target.dataset.unit;
+  if (id != null)
+    show(inspect(levels[choice][floorIndex].cells[id], d.plans[choice].office));
+}
+$("drawing").onclick = pick;
+$("drawing").onkeydown = (e) => {
+  if (["Enter", " "].includes(e.key)) {
+    e.preventDefault();
+    pick(e);
+  }
+};
+on("method", () =>
+  show(`<h2>How the floor estimate works</h2>
+<p>A 14 × 5 m core is aligned vertically across nested plates. S1 and S2 mark candidate stairs. Lift, utility and passage blocks are illustrative. The tool cannot certify escape routes, exit separation or fire safety.</p>
+<p>Arrival and allocated parking floors are excluded. A candidate bay needs at least 28 m² gross, a 1.2 m corridor entry, a usable interior and an exterior segment longer than 1.5 m. Unallocated grey areas count towards gross floor area only.</p>
+<p>Net area assumes 90% of the counted bays for internal use. This estimate is separate from the broader space budget. Actual saleable area requires surveyed walls and a confirmed legal measurement basis.</p>
+<p>Housing demand multiplies candidate homes by people per home. Office desks use net area divided by space per desk. Cars are rounded up against the parking allowance. Edit these assumptions to test your brief. Export study from Inside to include floor geometry.</p>`),
+);

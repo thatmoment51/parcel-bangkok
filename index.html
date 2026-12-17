@@ -28,10 +28,12 @@
       <section id="view">
         <div id="scene"></div>
         <svg id="map" hidden></svg>
+        <div id="drawing" hidden></div>
         <div id="modes" class="bar">
           <button id="model" class="active">3D model</button
           ><button id="plan">Site plan</button
-          ><button id="volume">Envelope</button>
+          ><button id="volume">Envelope</button
+          ><button id="inside">Inside</button>
         </div>
         <div id="nav" class="bar">
           <button id="north" title="Face north">↑</button
@@ -54,171 +56,245 @@
         </footer>
       </section>
       <aside>
-        <div class="row">
-          <small>Site parameters</small><button id="edit">Edit plot ↗</button>
-        </div>
-        <h1>Silom, Bangkok</h1>
-        <div class="row meta">
-          <span class="zone">พ.5-6</span> Commercial zone
-          <span id="land"></span>
-        </div>
-        <div class="inputs">
-          <label
-            >Building use<select id="use">
-              <option>Condominium</option>
-              <option>Office</option>
-            </select></label
-          ><label
-            >Road width (m)<input
-              type="number"
-              id="width"
-              min="2"
-              max="80"
-              step=".5"
-              value="24"
-          /></label>
-        </div>
-        <label class="front">Road frontage<select id="edge"></select></label>
-        <div id="limits"></div>
-        <label hidden id="transitRow"
-          ><input id="transit" type="checkbox" /> Confirmed within 500 m of a
-          rail station</label
-        >
-        <label id="slice" hidden
-          >Inspect envelope <span id="sliceInfo"></span>
+        <section id="studio" hidden>
+          <div class="row">
+            <small>Floor explorer</small
+            ><button id="back">Back to site ↗</button>
+          </div>
+          <h1 id="floorTitle"></h1>
+          <div class="row">
+            <select id="scheme" aria-label="Concept">
+              <option value="0">A · Terraced</option>
+              <option value="1">B · Slender</option>
+            </select>
+            <select id="storey" aria-label="Floor"></select>
+          </div>
           <input
+            id="scrub"
             type="range"
             min="1"
-            id="level"
-            aria-label="Cut envelope at floor"
+            aria-label="Move through floors"
           />
-        </label>
-        <div class="row top">
-          <small>Design options</small
-          ><button id="compare">Design review ↗</button>
-        </div>
-        <div id="options"></div>
-        <div class="row" id="finishes" role="group" aria-label="Façade finish">
-          <span>Façade · <b id="finishName">Terracotta</b></span>
-        </div>
-        <div id="stats"></div>
-        <div class="program">
-          <div class="row">
-            <b>Building essentials</b
-            ><button id="programInfo">Space plan ↗</button>
+          <div class="row tools">
+            <button id="cut">3D cutaway</button
+            ><button id="flat">Floor plan</button>
           </div>
-          <label class="row"
-            ><input id="pool" type="checkbox" checked /> Roof pool
-            <span id="poolState"></span
-          ></label>
-          <label class="row"
-            ><input id="parking" type="checkbox" checked /> Level 2 parking
-            <span id="parkingState"></span
-          ></label>
-          <p id="net"></p>
-          <div class="row"><button id="living">Resident needs ↗</button></div>
-        </div>
-        <div class="program climate">
-          <div class="row">
-            <b>Weather & structure</b><button id="climateInfo">Review ↗</button>
+          <div id="floorData"></div>
+          <div class="top row">
+            <small>Building yield</small
+            ><button id="method">Assumptions ↗</button>
           </div>
-          <div class="row">
+          <div class="inputs">
             <label
-              >Wind from<select id="bearing">
-                <option value="0">North</option>
-                <option value="45">North-east</option>
-                <option value="90">East</option>
-                <option value="135">South-east</option>
-                <option value="180">South</option>
-                <option value="225">South-west</option>
-                <option value="270">West</option>
-                <option value="315">North-west</option>
+              >Bay width<select id="bay">
+                <option value="5">5 m · Compact</option>
+                <option selected value="6">6 m · Standard</option>
+                <option value="8">8 m · Large</option>
               </select></label
             >
             <label
-              >Height target<select id="heightTarget">
-                <option value="Infinity">No limit added</option>
-                <option value="90">90 m</option>
-                <option value="60">60 m</option>
-                <option value="45">45 m</option>
-                <option value="22">22 m</option>
+              ><span id="peopleLabel"></span
+              ><input
+                id="people"
+                type="number"
+                min=".5"
+                max="100"
+                step=".5"
+                value="2"
+            /></label>
+          </div>
+          <label class="row"
+            ><span id="carLabel"></span
+            ><input
+              type="number"
+              id="carRate"
+              min="0"
+              max="5"
+              step=".1"
+              value=".5"
+          /></label>
+          <div id="yields"></div>
+          <p>
+            Only bays with a corridor entry and an exterior edge count. Grey
+            areas are unassigned. Check escape routes, stair separation and
+            accessibility with a designer.
+          </p>
+        </section>
+        <div id="siteControls">
+          <div class="row">
+            <small>Site parameters</small><button id="edit">Edit plot ↗</button>
+          </div>
+          <h1>Silom, Bangkok</h1>
+          <div class="row meta">
+            <span class="zone">พ.5-6</span> Commercial zone
+            <span id="land"></span>
+          </div>
+          <div class="inputs">
+            <label
+              >Building use<select id="use">
+                <option>Condominium</option>
+                <option>Office</option>
               </select></label
-            >
+            ><label
+              >Road width (m)<input
+                type="number"
+                id="width"
+                min="2"
+                max="80"
+                step=".5"
+                value="24"
+            /></label>
           </div>
-          <p id="exposure"></p>
-        </div>
-        <div id="street">
-          <div class="row">
-            <b>Street life</b><button id="local">Why Silom? ↗</button>
+          <label class="front">Road frontage<select id="edge"></select></label>
+          <div id="limits"></div>
+          <label hidden id="transitRow"
+            ><input id="transit" type="checkbox" /> Confirmed within 500 m of a
+            rail station</label
+          >
+          <label id="slice" hidden
+            >Inspect envelope <span id="sliceInfo"></span>
+            <input
+              type="range"
+              min="1"
+              id="level"
+              aria-label="Cut envelope at floor"
+            />
+          </label>
+          <div class="row top">
+            <small>Design options</small
+            ><button id="compare">Design review ↗</button>
           </div>
-          <div id="insight"></div>
-          <div class="row">
-            <button id="sunToggle" aria-pressed="false">Show shade</button>
-            <label><input id="walk" type="checkbox" /> +3 m for walking</label>
+          <div id="options"></div>
+          <div
+            class="row"
+            id="finishes"
+            role="group"
+            aria-label="Façade finish"
+          >
+            <span>Façade · <b id="finishName">Terracotta</b></span>
           </div>
-          <div id="sunTools" hidden>
+          <div id="stats"></div>
+          <div class="program">
             <div class="row">
-              <select id="day" aria-label="Date in Bangkok">
-                <option value="172">21 June</option>
-                <option value="80">21 March</option>
-                <option value="355">21 December</option>
-              </select>
-              <select id="hour" aria-label="Bangkok hour">
-                <option value="10">10:00</option>
-                <option value="11">11:00</option>
-                <option value="12">12:00</option>
-                <option selected value="13">13:00</option>
-                <option value="14">14:00</option>
-                <option value="15">15:00</option>
-              </select>
+              <b>Building essentials</b
+              ><button id="programInfo">Space plan ↗</button>
             </div>
-            <div id="shadeResults"></div>
-            <p>
-              Blue is shaded, amber is sunlit. Proposed building only, 1 m
-              outside the road-facing edge. Times in Bangkok.
-            </p>
+            <label class="row"
+              ><input id="pool" type="checkbox" checked /> Roof pool
+              <span id="poolState"></span
+            ></label>
+            <label class="row"
+              ><input id="parking" type="checkbox" checked /> Level 2 parking
+              <span id="parkingState"></span
+            ></label>
+            <p id="net"></p>
+            <div class="row"><button id="living">Resident needs ↗</button></div>
           </div>
-          <div class="row roof">
-            <label
-              ><input id="solar" type="checkbox" checked /> Solar +
-              planting</label
-            ><button id="roofInfo"></button>
+          <div class="program climate">
+            <div class="row">
+              <b>Weather & structure</b
+              ><button id="climateInfo">Review ↗</button>
+            </div>
+            <div class="row">
+              <label
+                >Wind from<select id="bearing">
+                  <option value="0">North</option>
+                  <option value="45">North-east</option>
+                  <option value="90">East</option>
+                  <option value="135">South-east</option>
+                  <option value="180">South</option>
+                  <option value="225">South-west</option>
+                  <option value="270">West</option>
+                  <option value="315">North-west</option>
+                </select></label
+              >
+              <label
+                >Height target<select id="heightTarget">
+                  <option value="Infinity">No limit added</option>
+                  <option value="90">90 m</option>
+                  <option value="60">60 m</option>
+                  <option value="45">45 m</option>
+                  <option value="22">22 m</option>
+                </select></label
+              >
+            </div>
+            <p id="exposure"></p>
           </div>
+          <div id="street">
+            <div class="row">
+              <b>Street life</b><button id="local">Why Silom? ↗</button>
+            </div>
+            <div id="insight"></div>
+            <div class="row">
+              <button id="sunToggle" aria-pressed="false">Show shade</button>
+              <label
+                ><input id="walk" type="checkbox" /> +3 m for walking</label
+              >
+            </div>
+            <div id="sunTools" hidden>
+              <div class="row">
+                <select id="day" aria-label="Date in Bangkok">
+                  <option value="172">21 June</option>
+                  <option value="80">21 March</option>
+                  <option value="355">21 December</option>
+                </select>
+                <select id="hour" aria-label="Bangkok hour">
+                  <option value="10">10:00</option>
+                  <option value="11">11:00</option>
+                  <option value="12">12:00</option>
+                  <option selected value="13">13:00</option>
+                  <option value="14">14:00</option>
+                  <option value="15">15:00</option>
+                </select>
+              </div>
+              <div id="shadeResults"></div>
+              <p>
+                Blue is shaded, amber is sunlit. Proposed building only, 1 m
+                outside the road-facing edge. Times in Bangkok.
+              </p>
+            </div>
+            <div class="row roof">
+              <label
+                ><input id="solar" type="checkbox" checked /> Solar +
+                planting</label
+              ><button id="roofInfo"></button>
+            </div>
+            <details>
+              <summary>Rainwater storage</summary>
+              <div class="row">
+                <label
+                  >Rain (mm)<input
+                    id="rain"
+                    type="number"
+                    min="0"
+                    max="500"
+                    value="50"
+                /></label>
+                <label
+                  >Empty tank (m³)<input
+                    id="tank"
+                    type="number"
+                    min="0"
+                    max="5000"
+                    value="100"
+                /></label>
+              </div>
+              <p id="rainResult"></p>
+            </details>
+          </div>
+          <div class="row top">
+            <small>Compliance</small><span id="status"></span>
+          </div>
+          <div id="checks"></div>
           <details>
-            <summary>Rainwater storage</summary>
-            <div class="row">
-              <label
-                >Rain (mm)<input
-                  id="rain"
-                  type="number"
-                  min="0"
-                  max="500"
-                  value="50"
-              /></label>
-              <label
-                >Empty tank (m³)<input
-                  id="tank"
-                  type="number"
-                  min="0"
-                  max="5000"
-                  value="100"
-              /></label>
-            </div>
-            <p id="rainResult"></p>
+            <summary>Floor schedule</summary>
+            <div id="schedule"></div>
           </details>
+          <p>
+            Concept study · Assumes a single public road and a confirmed zone.
+            Verify access, zoning and survey data before design.
+          </p>
         </div>
-        <div class="row top">
-          <small>Compliance</small><span id="status"></span>
-        </div>
-        <div id="checks"></div>
-        <details>
-          <summary>Floor schedule</summary>
-          <div id="schedule"></div>
-        </details>
-        <p>
-          Concept study · Assumes a single public road and a confirmed zone.
-          Verify access, zoning and survey data before design.
-        </p>
       </aside>
     </main>
     <dialog>
