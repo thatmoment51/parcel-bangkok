@@ -44,3 +44,7 @@ Inside compares both schemes using a user-selected module width. The 90% net fac
 ## Reference comparison
 
 Design review includes a generated reference R. It repeats the Terraced option’s starting footprint at a constant floor height until a further complete storey would exceed the applicable budget, road plane or user height target. It uses the same site, use and roof settings. It is not a competitor project or a measured market average. Changing the priority can favour the reference. Terrace potential is the difference between first and last plate areas on nested plates, without deducting access or plant.
+
+## Reading the envelope
+
+In Envelope, use Rule effect to compare the plot, public street line, perimeter, height plane and aggregate budgets at a selected floor. Early stages intentionally omit constraints. The final stress test fills the full spatial slices. Orange identifies a footprint or cumulative area breach in that hypothetical stack, independent of A and B. The [Bang Rak district map](https://webportal.bangkok.go.th/public/user_files_editor/354/DISTRICT_CPD/2556/1004.pdf) is a reference for the assumed zone. The editor does not perform a legal parcel lookup.

@@ -1,6 +1,6 @@
 import { review } from "./review";
 import { floorsFor, yieldFor, drawing, inspect, palette } from "./interior";
-import { study, sample, pairs, dist, valid } from "./engine";
+import { study, sample, pairs, dist, valid, inspectRules } from "./engine";
 import { facilities, planMarkup, weather, bufferPlan } from "./facilities";
 import { viewer, finishes } from "./scene";
 import data from "./site.json";
@@ -348,6 +348,7 @@ function render(fit = false) {
     " m² · " +
     (d.gap === 6 ? "6 m fire clearance" : "Low-rise · below 23 m");
   $("slice").hidden = mode !== "volume" || !d.envelope.length;
+  $("ruleLayers").hidden = $("slice").hidden;
   $("level").max = Math.max(1, d.envelope.length);
   $("level").value = $("level").max;
   $("sliceInfo").textContent = m(d.envelope.length * d.step);
@@ -363,23 +364,91 @@ function render(fit = false) {
       : "Drag to orbit · Scroll to zoom · Right-drag to pan";
   try {
     world ??= viewer($("scene"), data);
+    if (mode === "volume" && d.envelope.length) return previewRules(fit);
     world.draw(plot, d, choice, mode === "volume", fit);
   } catch (e) {
     console.error(e);
     hint.textContent = "3D unavailable · Enable WebGL 2 or open Site plan";
   }
 }
-$("level").oninput = () => {
+function previewRules(fit = false) {
   const count = +$("level").value;
+  const stage = $("stage").value;
+  const v = inspectRules(d, plot, count, stage);
+  const first = v.flags.indexOf(true);
+  const messages = {
+    site:
+      "The full plot is " +
+      num(d.site) +
+      " m². This is the untrimmed starting shape.",
+    street:
+      "The " +
+      m(d.width) +
+      " road requires " +
+      m(d.street) +
+      " from its boundary. " +
+      num(d.site - v.frontArea) +
+      " m² removed.",
+    clear:
+      "Allow " +
+      m(d.gap) +
+      " around the perimeter. " +
+      num(v.ground) +
+      " m² remains at ground level, before aggregate area limits.",
+    height:
+      "At " +
+      m(count * d.step) +
+      ", the road plane leaves " +
+      num(v.top) +
+      " m² on this floor. Measured perpendicular to the opposite road edge.",
+    budget:
+      "Filling every slice gives " +
+      num(v.sum) +
+      " m². " +
+      (v.ground > v.maxFoot + 0.01
+        ? "The footprint alone exceeds the unbuilt-land limit."
+        : first >= 0
+          ? "Orange starts at floor " +
+            (first + 1) +
+            ", where the cumulative budget is exceeded."
+          : "All shown slices fit the area budgets.") +
+      " This is a stress test, separate from A and B.",
+  };
+  $("explain").textContent = messages[stage];
+  if (stage === "budget") {
+    for (const [label, value, limit] of [
+      ["Footprint", v.ground, v.maxFoot],
+      ["FAR × 10", v.sum, 10 * d.site],
+      ["Open land / 3%", v.sum, v.osrCap],
+      ["Road & use cap", v.sum, d.cap],
+    ]) {
+      const line = document.createElement("div");
+      line.className = "budgetLine" + (value > limit + 0.01 ? " over" : "");
+      line.textContent =
+        label + " · " + num(value) + " / " + num(limit) + " m²";
+      line.style.setProperty(
+        "--amount",
+        Math.min(100, (value / Math.max(0.001, limit)) * 100) + "%",
+      );
+      $("explain").append(line);
+    }
+  }
+  hint.textContent =
+    stage === "budget"
+      ? "Full stack test · Orange exceeds budget"
+      : stage === "height"
+        ? "Height envelope · Aggregate limits apply separately"
+        : "Rule preview · Remaining constraints not yet applied";
   $("sliceInfo").textContent = "Floor " + count + " · " + m(count * d.step);
   world?.draw(
     plot,
-    { ...d, envelope: d.envelope.slice(0, count) },
+    { ...d, envelope: v.layers, excess: v.flags },
     choice,
     true,
-    false,
+    fit,
   );
-};
+}
+$("level").oninput = $("stage").onchange = () => previewRules();
 function switchTo(next) {
   $("studio").hidden = next !== "inside";
   $("siteControls").hidden = next === "inside";
@@ -387,6 +456,7 @@ function switchTo(next) {
   $("nav").hidden = false;
   document.querySelector("aside").scrollTop = 0;
   mode = next;
+  if (next === "volume") $("stage").value = "height";
   draft = null;
   map.toggleAttribute("hidden", mode !== "plan");
   $("editbar").hidden = mode !== "plan";
@@ -606,6 +676,7 @@ on("compare", () =>
 on("sources", () =>
   show(`<h2>Silom rulebook</h2>
 <b>พ.5-6 · Commercial · 2013 plan scenario</b>
+<p>Compare this site with the <a href="https://webportal.bangkok.go.th/public/user_files_editor/354/DISTRICT_CPD/2556/1004.pdf" target="_blank">Bang Rak district land-use map</a>. First plot vertex: ${(13.728 - plot[0][1] / 110637).toFixed(6)} N, ${(100.53 + plot[0][0] / 108160).toFixed(6)} E. This scenario assumes the entire plot is in พ.5-6. Confirm its legal zone independently.</p>
 <p>For offices above 10,000 m² of operating area, assume at least 16 m road width unless the site is confirmed within 500 m of a mass transit station. Screening uses gross area conservatively. See the Silom appraisal §5.1 item 10.</p>
 <p>FAR 10 limits gross area to ${num(d.site * 10)} m². Open land must also cover 3% of gross area. No bonuses or exclusions. <a target="_blank" href="https://www.cptreit.com/storage/downloads/appraisal-report/20260514-cpt-tower-1-silom-building-1q2026-th.pdf#page=34">Silom appraisal, table 2-2</a>.</p>
 <b>Street and boundaries</b><p>Assume the orange edge sits on a straight public road. Under 10 m wide, allow 6 m from its centre. From 10–20 m, allow 10% of width, then 2 m above 20 m. Every point stays below twice the perpendicular distance to the opposite road edge. Keep 30% of residential land or 10% of office land open. Use 3 m around low-rise walls with openings as a conservative baseline. <a target="_blank" href="https://webportal.bangkok.go.th/public/user_files_editor/76/law/y07.pdf#page=16">BMA §§50–55</a> · <a target="_blank" href="https://www.scribd.com/document/733373713/MR-No-55-BE-2543-ENG">MR 55 §44</a>.</p>

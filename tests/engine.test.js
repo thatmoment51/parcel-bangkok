@@ -308,3 +308,27 @@ test("reference repeats a complete plate within the same budgets and height plan
         assert.ok(Math.abs(r.space - d.options[0].space) < 0.01);
       }
 });
+import { inspectRules } from "../engine.js";
+test("rule previews use the same height, width, stack and footprint limits", () => {
+  for (const w of [6, 12, 24]) {
+    const d = study(sample, 0, w, "Condominium");
+    const n = d.envelope.length;
+    const preview = inspectRules(d, sample, n, "budget");
+    assert.ok(
+      preview.frontArea <= d.site &&
+        preview.ground <= preview.frontArea &&
+        preview.top <= preview.ground,
+    );
+    assert.equal(preview.flags.length, n);
+    assert.ok(preview.flags.includes(true));
+    assert.equal(
+      preview.sum,
+      d.envelope.reduce(
+        (sum, parts) => sum + parts.reduce((a, p) => a + area(p), 0),
+        0,
+      ),
+    );
+    for (const stage of ["site", "street", "clear", "height"])
+      assert.equal(inspectRules(d, sample, 2, stage).layers.length, 2);
+  }
+});

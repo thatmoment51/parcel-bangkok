@@ -204,6 +204,14 @@ try {
   await p.click("#undo");
   await expect(p.locator("#land")).toHaveText("4,216 m²");
   await p.click("#volume");
+  for (const stage of ["site", "street", "clear", "height", "budget"]) {
+    await p.selectOption("#stage", stage);
+    await expect(p.locator("#explain")).not.toBeEmpty();
+  }
+  await expect(p.locator(".budgetLine")).toHaveCount(4);
+  await p.locator("#stage").evaluate((e) => (e.closest("aside").scrollTop = 0));
+  await p.screenshot({ path: ".private/constraints.png" });
+  await p.selectOption("#stage", "height");
   await p.locator("#level").fill("2");
   await expect(p.locator("#sliceInfo")).toContainText("Floor 2");
   await p.screenshot({ path: ".private/volume.png" });

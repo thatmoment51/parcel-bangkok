@@ -107,7 +107,7 @@ export function viewer(host, data) {
     for (const [color, list] of batches) {
       const geo = mergeGeometries(list),
         mat = new T.MeshStandardMaterial({ color, roughness: 0.85 });
-      if (color === "#00aa93")
+      if (color === "#00aa93" || color === "#e36748")
         Object.assign(mat, {
           transparent: true,
           opacity: 0.26,
@@ -218,10 +218,23 @@ export function viewer(host, data) {
     if (vol) {
       d.envelope.forEach((parts, i) =>
         parts.forEach((p) => {
-          solid(p, 0.25 + i * d.step, d.step - 0.06, "#00aa93");
+          const excess = d.excess?.[i];
+          solid(
+            p,
+            0.25 + i * d.step,
+            d.step - 0.06,
+            excess ? "#e36748" : "#00aa93",
+          );
           if (i % 3 === 0 || i === d.envelope.length - 1)
             pairs(p).forEach(([a, b]) =>
-              beam(a, b, 0.13, 0.23 + (i + 1) * d.step, 0.11, "#007565"),
+              beam(
+                a,
+                b,
+                0.13,
+                0.23 + (i + 1) * d.step,
+                0.11,
+                excess ? "#a83d25" : "#007565",
+              ),
             );
         }),
       );

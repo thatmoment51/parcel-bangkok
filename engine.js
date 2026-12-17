@@ -286,6 +286,8 @@ export function study(
       limit,
       options: [design(0), design(1)],
       reference: design(0, true),
+      width,
+      base,
       depth,
       point,
       open,
@@ -295,6 +297,44 @@ export function study(
   return high && result.options.every((o) => o.height < 23 && o.gfa < 10000)
     ? build(false)
     : result;
+}
+
+// Each preview uses the same selected level. Aggregate budgets constrain a
+// stack of plates, not an individual point in the geometric envelope.
+export function inspectRules(d, plot, count, stage) {
+  const floorArea = (parts) => parts.reduce((a, p) => a + area(p), 0);
+  const front = overlap(plot, [
+    d.point(-3000, d.street),
+    d.point(3000, d.street),
+    d.point(3000, 3000),
+    d.point(-3000, 3000),
+  ]);
+  const n = Math.min(count, d.envelope.length);
+  const slices = d.envelope.slice(0, n);
+  const ground = floorArea(slices[0] || []);
+  const maxFoot = d.site * (1 - d.open);
+  const osrCap = (d.site - ground) / 0.03;
+  const limit = Math.min(d.cap, osrCap);
+  let sum = 0;
+  const flags = slices.map((parts) => {
+    sum += floorArea(parts);
+    return ground > maxFoot + 0.01 || sum > limit + 0.01;
+  });
+  const previews = { site: [plot], street: front, clear: d.envelope[0] || [] };
+  const layers = previews[stage]
+    ? Array.from({ length: n }, () => previews[stage])
+    : slices;
+  return {
+    layers,
+    flags: stage === "budget" ? flags : [],
+    sum,
+    ground,
+    maxFoot,
+    osrCap,
+    limit,
+    frontArea: floorArea(front),
+    top: floorArea(slices.at(-1) || []),
+  };
 }
 
 // Grid aligned to geographic axes. A gap after each bank keeps access aisles.

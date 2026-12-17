@@ -126,7 +126,7 @@
           </div>
           <h1>Silom, Bangkok</h1>
           <div class="row meta">
-            <span class="zone">พ.5-6</span> Commercial zone
+            <span class="zone">พ.5-6</span> Commercial scenario
             <span id="land"></span>
           </div>
           <div class="inputs">
@@ -151,6 +151,18 @@
             ><input id="transit" type="checkbox" /> Confirmed within 500 m of a
             rail station</label
           >
+          <div id="ruleLayers" hidden>
+            <label
+              >Rule effect<select id="stage">
+                <option value="site">1 · Plot before setbacks</option>
+                <option value="street">2 · Public road setback</option>
+                <option value="clear">3 · Perimeter clearance</option>
+                <option value="height" selected>4 · Height envelope</option>
+                <option value="budget">5 · FAR and open space test</option>
+              </select></label
+            >
+            <div id="explain" aria-live="polite"></div>
+          </div>
           <label id="slice" hidden
             >Inspect envelope <span id="sliceInfo"></span>
             <input

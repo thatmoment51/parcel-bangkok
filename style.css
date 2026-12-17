@@ -923,3 +923,26 @@ dialog:has(.review) {
     grid-column: auto;
   }
 }
+#ruleLayers {
+  margin-top: 15px;
+}
+#explain {
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 9px;
+  color: #425e54;
+}
+.budgetLine {
+  padding-bottom: 6px;
+  margin: 7px 0;
+  background: linear-gradient(
+      to right,
+      #19816b var(--amount),
+      #e1e9e4 var(--amount)
+    )
+    bottom/100% 4px no-repeat;
+}
+.budgetLine.over {
+  background-image: linear-gradient(to right, #d35536, #d35536);
+  color: #a33e27;
+}
