@@ -14,7 +14,7 @@ const m = (x) => Number(x.toFixed(1)) + " m";
 const map = $("map"),
   hint = $("hint");
 let center = [0, 65],
-  span = 180,
+  span = innerWidth < 831 ? 220 : 180,
   draft = null,
   history = [],
   drag;
@@ -96,6 +96,10 @@ function mapDraw() {
         '" stroke-width="' +
         u +
         '" fill="#2c876b33"/>';
+    const footprint = d.options[choice].floors[0]?.p;
+    if (footprint)
+      html +=
+        '<polygon fill="#19584e66" points="' + footprint.join(" ") + '"/>';
     const [a, b] = pairs(plot)[edge];
     html +=
       '<polyline points="' +
@@ -236,6 +240,15 @@ function render(fit = false) {
         " m²</b></div>",
     )
     .join("");
+  $("limits").textContent =
+    "GFA cap " +
+    num(d.cap) +
+    " m² · " +
+    (d.gap === 6 ? "6 m fire clearance" : "Low-rise · below 23 m");
+  $("slice").hidden = mode !== "volume" || !d.envelope.length;
+  $("level").max = Math.max(1, d.envelope.length);
+  $("level").value = $("level").max;
+  $("sliceInfo").textContent = m(d.envelope.length * d.step);
   if (mode === "plan") return mapDraw();
   $("scale").textContent = "";
   hint.textContent = !o.floors.length
@@ -253,6 +266,17 @@ function render(fit = false) {
     hint.textContent = "3D unavailable · Enable WebGL 2 or open Site plan";
   }
 }
+$("level").oninput = () => {
+  const count = +$("level").value;
+  $("sliceInfo").textContent = "Floor " + count + " · " + m(count * d.step);
+  world?.draw(
+    plot,
+    { ...d, envelope: d.envelope.slice(0, count) },
+    choice,
+    true,
+    false,
+  );
+};
 function switchTo(next) {
   mode = next;
   draft = null;
@@ -292,7 +316,10 @@ on("north", () => (mode === "plan" ? $("fit").click() : world?.north()));
 on("fit", () => {
   if (mode !== "plan") return render(true);
   center = [0, 1].map((k) => plot.reduce((s, p) => s + p[k] / plot.length, 0));
-  span = Math.max(50, ...plot.map((p) => dist(p, center) * 3));
+  span = Math.max(
+    50,
+    ...plot.map((p) => dist(p, center) * (innerWidth < 831 ? 4 : 3)),
+  );
   mapDraw();
 });
 map.onwheel = (e) => {

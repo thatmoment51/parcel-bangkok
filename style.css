@@ -387,3 +387,36 @@ table {
     font-size: 9px;
   }
 }
+#limits {
+  font-size: 12px;
+  color: #48655e;
+  background: #f0f5f3;
+  border-radius: 6px;
+  margin-top: 12px;
+  padding: 9px 10px;
+}
+#slice {
+  display: block;
+  margin-top: 13px;
+}
+#sliceInfo {
+  float: right;
+  color: var(--green);
+}
+#level {
+  accent-color: var(--green);
+  padding: 0;
+}
+@media (max-width: 830px) {
+  #editbar {
+    bottom: 60px;
+  }
+  #hint {
+    font-size: 10px;
+    padding: 7px 10px;
+    bottom: 25px;
+  }
+  #nav {
+    bottom: 115px;
+  }
+}
